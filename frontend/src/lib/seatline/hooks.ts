@@ -29,7 +29,13 @@ export const useSeatMap = (id?: string) =>
       syncClock(map.asOf)
       return map
     },
-    { shouldRetryOnError: false, revalidateOnFocus: true },
+    {
+      shouldRetryOnError: false,
+      revalidateOnFocus: true,
+      refreshInterval: 15_000,
+      refreshWhenHidden: false,
+      refreshWhenOffline: false,
+    },
   )
 export const useHold = (account: DemoAccount | null, id?: string) =>
   useSWR(

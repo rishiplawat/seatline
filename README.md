@@ -104,7 +104,7 @@ docker compose -f compose.e2e.yaml down --volumes
 ```
 
 Browser tests use Chromium, real API/PostgreSQL/Redis, and an isolated `seatline_e2e`
-database with 15-second holds. They reset only that database, after checking its name;
+database with 30-second holds. They reset only that database, after checking its name;
 they never use the demo database volume. Tests labelled `[transport]` deliberately
 lose real responses or block network delivery, with no fabricated booking successes.
 Reports/screenshots/traces are in ignored `frontend/playwright-report/` and
@@ -115,7 +115,9 @@ the same browser suite; missing backing services fail the job. Nothing deploys.
 
 Browse as Guest; filter by search/category/city and open event details. Choose seats
 (selection alone reserves nothing), select Alice, then explicitly reserve. On checkout,
-try **Simulate declined payment**, then **Simulate successful payment**. Inspect the
+use **Alice (demo)** to fill the card form, then **Pay**. To try a decline, select
+Mastercard while keeping Alice's Visa number, then pay. Correct the network to Visa
+and retry while the hold is active. Inspect the
 confirmation and My bookings. The Organiser account shows read-only totals only.
 
 For contention, use a separate browser/private context as Bob, select the same free
@@ -130,6 +132,19 @@ clear this site's storage while a result is uncertain. Recovery reuses the saved
 Booking needs a modern browser with Web Locks and localStorage on localhost/HTTPS;
 unavailable/corrupt storage blocks new writes. Clearing storage removes client recovery
 references; confirmed bookings remain in server-side My bookings.
+
+The payment form validates name, card format/Luhn checksum, expiry and security code
+(3 digits for Visa/Mastercard, 4 for American Express). All four quick-fill profiles
+use public test numbers with a generated future expiry. Choosing a card profile never
+changes the signed-in account or its permissions. Card fields exist only in component
+memory: no storage, logging or transmission; the API still receives only an outcome.
+Reloading clears the fields while preserving any pending operation's key/outcome.
+
+Seat availability refreshes every 15 seconds while visible, and on focus/manual
+refresh. “Availability updated” is the last database snapshot time, not a ticking
+wall clock. Event start dates are fixed catalogue dates, currently in 2027; they do
+not move automatically. A future rolling catalogue should create new occurrences
+instead of changing events already referenced by bookings.
 
 ## Backend verification
 

@@ -9,6 +9,21 @@ confirmation, owned booking history and a read-only organiser summary are comple
 The normal Compose application is running at http://localhost:5173; API readiness
 is UP at http://localhost:8080/actuator/health/readiness. Demo data was preserved.
 
+Checkout polish now uses a validated card form with quick-fill profiles for Alice,
+Bob, Organiser and Guest. Name, Luhn/number format, expiry and CVV errors appear
+inline. Network mismatches yield a decline; correcting the form permits a fresh
+attempt on the active hold. Card fields stay only in component memory, while the
+existing durable outcome/key recovery remains unchanged. Quick-fill does not change
+identity/roles. Repeated fictional/simulated copy was removed from the UI, retaining
+the top banner and demo account labels. Authored frontend em dashes were replaced
+with hyphens, including only our headings in the third-party notices (original
+licence texts are unchanged).
+
+Availability now polls every 15 seconds while visible, in addition to focus/manual
+refresh; timestamps show the latest server snapshot. Scheduled event dates remain
+fixed 2027 seed data. Rolling dates were deliberately deferred so existing bookings
+are not silently retimed; a future schedule should introduce new occurrences.
+
 The interrupted v0 export was found at **`seatline-v0-export/` inside this checkout**,
 not the suggested sibling path. It contained home/detail styling and partial seat
 selection, but mock operations and no completed checkout/booking/organiser routes.
@@ -24,17 +39,23 @@ React Router anchors now pass the reported fresh-load interaction and history te
 | Native `npm ci` | PASS; locked project-local dependencies, audit reported zero vulnerabilities |
 | Native formatting / strict TypeScript / production bundle | PASS: `npm run format:check`, `npm run build` |
 | Docker Node build / frontend image | PASS; same pinned Node release; Compose frontend health check healthy |
-| Playwright Chromium against real API/PostgreSQL/Redis | **19 passed, zero failures/skips**, one worker, no automatic test retries |
+| Playwright suite | **25 passed, zero failures/skips**: 21 browser/integration checks with real API/PostgreSQL/Redis + 4 pure card-validation tests; one worker, no automatic test retries |
 | Live local HTTP checks | Website and direct event URL 200; four catalogue events; API readiness UP; CORS allows `http://localhost:5173` |
 | Both Compose configurations / Git exclusions / original export | PASS; disposable E2E DB separate from normal demo data; reference hashes unchanged |
 
 Browser checks include successful booking/retrieval/history, simultaneous Alice/Bob
 contexts with a request barrier (201/409 and one persisted allocation), eight-seat
 limit/no reservation on selection, duplicate submissions, decline followed by a new
-deliberate attempt, cancellation, real 15-second expiry and reload/resume. They also
+deliberate attempt, cancellation, real 30-second expiry and reload/resume. They also
 cover two-tab receipt recovery, delayed history and `/me` identity isolation,
 API-base storage namespaces, backend ownership/roles, first-click/direct/refresh/
 Back/Forward/keyboard/new-tab navigation, desktop/mobile layouts and seat controls.
+The card-form checks cover all four profiles, inline format/expiry/security-code
+errors without POST, corrected network mismatch, and a successful mobile checkout.
+They verify only `{outcome}` reaches checkout and no card number enters storage.
+Pure tests exercise month boundaries, checksum rejection, Mastercard ranges and
+future quick-fill expiry across later years. A controlled browser clock verifies
+polling requests against the real API without changing server time.
 
 Tests labelled `[transport]` forward writes to the real backend then discard the
 responses, or block network delivery. These are simulated transport faults, not

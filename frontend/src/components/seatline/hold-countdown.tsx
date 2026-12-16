@@ -78,7 +78,7 @@ export function HoldCountdown({
           {expired
             ? 'Hold time is up'
             : urgent
-              ? 'Hurry — almost out of time'
+              ? 'Hurry - almost out of time'
               : 'left to confirm'}
         </span>
       </div>

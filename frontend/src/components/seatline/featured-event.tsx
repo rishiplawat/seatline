@@ -3,7 +3,11 @@
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
 import { formatEventDate } from '@/lib/seatline/format'
 import { useEvent } from '@/lib/seatline/hooks'
-import { categoryLabel, FEATURED_EVENT_ID } from '@/lib/seatline/presentation'
+import {
+  categoryLabel,
+  FEATURED_EVENT_ID,
+  eventDescription,
+} from '@/lib/seatline/presentation'
 import { AppLink } from './app-link'
 import { buttonStyles } from './button-styles'
 import { EventArtwork } from './event-artwork'
@@ -66,7 +70,7 @@ export function FeaturedEvent() {
                 {event.title}
               </h1>
               <p className="max-w-md animate-rise text-lg leading-relaxed text-ink-muted text-pretty [animation-delay:140ms]">
-                {event.description}
+                {eventDescription(event.description)}
               </p>
               <FeaturedMeta
                 startsAt={event.startsAt}

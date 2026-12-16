@@ -10,7 +10,7 @@ export function SiteHeader() {
           className="mr-2 inline-block size-1.5 translate-y-[-1px] rounded-full bg-lime"
           aria-hidden="true"
         />
-        Demo — fictional events and simulated payments
+        Demo - fictional events and simulated payments
       </p>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
         <AppLink href="/" className="rounded-md" aria-label="Seatline home">

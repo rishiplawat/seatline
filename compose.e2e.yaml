@@ -27,7 +27,7 @@ services:
       DATABASE_PASSWORD: e2e-fictional-only
       REDIS_HOST: redis
       FRONTEND_ORIGIN: http://localhost:5173
-      HOLD_DURATION: PT15S
+      HOLD_DURATION: PT30S
     depends_on:
       postgres:
         condition: service_healthy

@@ -90,10 +90,11 @@ async function reserve(page: Page, n = 1) {
   await expect(page).toHaveURL(/\/holds\//)
   await expect(
     page.getByRole('button', {
-      name: 'Simulate successful payment',
+      name: /^Pay £/,
       exact: true,
     }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
   return page.url().split('/').at(-1)!
 }
 async function bookingId(page: Page) {
@@ -116,11 +117,15 @@ test('fresh-load links, direct URLs, refresh, keyboard, new tab, Back/Forward an
   await detail.click()
   await expect(page).toHaveURL(`/events/${AURORA}`)
   await expect(
-    page.getByRole('heading', { name: 'Aurora After Dark', exact: true }),
+    page
+      .locator('main article')
+      .getByRole('heading', { name: 'Aurora After Dark', exact: true }),
   ).toBeVisible()
   await page.reload()
   await expect(
-    page.getByRole('heading', { name: 'Aurora After Dark', exact: true }),
+    page
+      .locator('main article')
+      .getByRole('heading', { name: 'Aurora After Dark', exact: true }),
   ).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL('/')
@@ -203,15 +208,14 @@ test('successful reservation, duplicate submission, checkout, confirmation and h
   await expect(page).toHaveURL(/\/holds\//)
   await expect(
     page.getByRole('button', {
-      name: 'Simulate successful payment',
+      name: /^Pay £/,
       exact: true,
     }),
   ).toBeVisible()
   await artworkReady(page)
   await page.screenshot({ path: 'test-results/checkout.png', fullPage: true })
-  await page
-    .getByRole('button', { name: 'Simulate successful payment', exact: true })
-    .dblclick()
+  await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
+  await page.getByRole('button', { name: /^Pay £/, exact: true }).dblclick()
   const id = await bookingId(page)
   await artworkReady(page)
   await page.screenshot({
@@ -301,22 +305,22 @@ test('decline retains the hold; a deliberate success uses a new key and one book
       keys.push(r.headers()['idempotency-key'])
   })
   await page
-    .getByRole('button', { name: 'Simulate declined payment', exact: true })
-    .click()
+    .getByLabel('Payment network', { exact: true })
+    .selectOption('MASTERCARD')
+  await page.getByRole('button', { name: /^Pay £/ }).click()
   await expect(
-    page.getByRole('heading', {
-      name: 'Simulated payment declined',
-      exact: true,
-    }),
+    page.getByRole('alert').filter({ hasText: /Payment declined/ }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('alert').filter({ hasText: /doesn’t match Mastercard/ }),
   ).toBeVisible()
   const response = await request.get(`${API}/holds/${hold}`, {
     headers: { Authorization: `Bearer ${token('alice')}` },
   })
   expect((await response.json()).status).toBe('ACTIVE')
   expect(await count('booking')).toBe(0)
-  await page
-    .getByRole('button', { name: 'Simulate successful payment', exact: true })
-    .click()
+  await page.getByLabel('Payment network', { exact: true }).selectOption('VISA')
+  await page.getByRole('button', { name: /^Pay £/, exact: true }).click()
   await bookingId(page)
   expect(keys).toHaveLength(2)
   expect(keys[0]).not.toBe(keys[1])
@@ -363,7 +367,7 @@ test('server-authoritative expiry is real elapsed time, including after reload',
   await page.reload()
   await expect(
     page.getByRole('button', {
-      name: 'Simulate successful payment',
+      name: /^Pay £/,
       exact: true,
     }),
   ).toBeVisible()
@@ -373,7 +377,7 @@ test('server-authoritative expiry is real elapsed time, including after reload',
   ).toBe(original.expiresAt)
   await expect(
     page.getByRole('heading', { name: 'This hold has expired', exact: true }),
-  ).toBeVisible({ timeout: 22_000 })
+  ).toBeVisible({ timeout: 37_000 })
   const result = await request.post(`${API}/holds/${id}/simulated-checkout`, {
     headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
     data: { outcome: 'SUCCESS' },
@@ -390,7 +394,7 @@ test('refresh and resume retain the same hold without another reservation', asyn
   await page.reload()
   await expect(
     page.getByRole('button', {
-      name: 'Simulate successful payment',
+      name: /^Pay £/,
       exact: true,
     }),
   ).toBeVisible()
@@ -474,9 +478,7 @@ test('[transport] lost checkout responses recover one committed booking with the
     committedId = (await response.json()).id
     await route.abort('failed')
   })
-  await page
-    .getByRole('button', { name: 'Simulate successful payment', exact: true })
-    .click()
+  await page.getByRole('button', { name: /^Pay £/, exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Checking your booking', exact: true }),
   ).toBeVisible()
@@ -503,9 +505,7 @@ test('identity isolation drops delayed Alice history and enforces backend owners
   request,
 }) => {
   const hold = await reserve(page)
-  await page
-    .getByRole('button', { name: 'Simulate successful payment', exact: true })
-    .click()
+  await page.getByRole('button', { name: /^Pay £/, exact: true }).click()
   const id = await bookingId(page)
   let release!: () => void, arrived!: () => void
   const waiting = new Promise<void>((r) => {
@@ -720,7 +720,7 @@ test('two tabs of one identity coalesce checkout through the same durable receip
   await other.goto(`/holds/${hold}`)
   await expect(
     other.getByRole('button', {
-      name: 'Simulate successful payment',
+      name: /^Pay £/,
       exact: true,
     }),
   ).toBeVisible()
@@ -746,9 +746,7 @@ test('two tabs of one identity coalesce checkout through the same durable receip
     await gate
     await route.continue()
   })
-  await page
-    .getByRole('button', { name: 'Simulate successful payment', exact: true })
-    .click()
+  await page.getByRole('button', { name: /^Pay £/, exact: true }).click()
   await waiting
   // The other tab observes the persisted intent and offers recovery, not another payment.
   await other
@@ -909,12 +907,20 @@ test('desktop approved visual composition renders with real event artwork and no
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/')
   await expect(
+    page.getByText('Demo - fictional events and simulated payments', {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(
     page.getByRole('link', { name: 'Event details', exact: true }),
   ).toBeVisible()
   await expect(
     page.locator('#whats-on').getByRole('link', { name: /Contention Lab/ }),
   ).toBeVisible()
   await artworkReady(page)
+  await expect(page.locator('main')).not.toContainText(
+    /fictional|simulat|\u2014/i,
+  )
   await expect(
     page.getByAltText(/Musicians on a low stage/).first(),
   ).toBeVisible()
@@ -925,7 +931,9 @@ test('desktop approved visual composition renders with real event artwork and no
   await page.getByRole('link', { name: 'Event details', exact: true }).click()
   await expect(page).toHaveURL(`/events/${AURORA}`)
   await expect(
-    page.getByRole('heading', { name: 'Aurora After Dark', exact: true }),
+    page
+      .locator('main article')
+      .getByRole('heading', { name: 'Aurora After Dark', exact: true }),
   ).toBeVisible()
   await artworkReady(page)
   await page.screenshot({
@@ -937,4 +945,110 @@ test('desktop approved visual composition renders with real event artwork and no
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true)
+})
+
+test('card form validates inline, quick-fills every profile, and sends no card fields to the server or storage', async ({
+  page,
+}) => {
+  await reserve(page)
+  const posts: unknown[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/simulated-checkout'))
+      posts.push(r.postDataJSON())
+  })
+  for (const label of [
+    'Name on card',
+    'Card number',
+    'Expiry date',
+    'Security code (CVV)',
+  ])
+    await page.getByLabel(label, { exact: true }).fill('')
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  await expect(
+    page.getByText('Enter the name on the card.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Enter a valid card number.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Use MM/YY, for example 12/30.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Enter the 3-digit security code.', { exact: true }),
+  ).toBeVisible()
+  expect(posts).toEqual([])
+  await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
+  await page.getByLabel('Card number', { exact: true }).fill('4242424242424241')
+  await page.getByLabel('Expiry date', { exact: true }).fill('12/20')
+  await page.getByLabel('Security code (CVV)', { exact: true }).fill('12')
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  await expect(
+    page.getByText('This card has expired.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Enter a valid card number.', { exact: true }),
+  ).toBeVisible()
+  expect(posts).toEqual([])
+  for (const [profile, network, number] of [
+    ['Alice', 'VISA', '4242 4242 4242 4242'],
+    ['Bob', 'MASTERCARD', '5555 5555 5555 4444'],
+    ['Organiser', 'AMEX', '3782 822463 10005'],
+    ['Guest', 'MASTERCARD', '2223 0031 2200 3222'],
+  ]) {
+    await page
+      .getByRole('button', { name: `${profile} (demo)`, exact: true })
+      .click()
+    await expect(page.getByLabel('Card number', { exact: true })).toHaveValue(
+      number,
+    )
+    await expect(
+      page.getByLabel('Payment network', { exact: true }),
+    ).toHaveValue(network)
+  }
+  await expect(page.getByLabel('Demo account', { exact: true })).toHaveValue(
+    'alice',
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBe(true)
+  await page.screenshot({
+    path: 'test-results/payment-form-mobile.png',
+    fullPage: true,
+  })
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  await bookingId(page)
+  expect(posts).toEqual([{ outcome: 'SUCCESS' }])
+  const saved = await page.evaluate(() =>
+    JSON.stringify(Object.entries(localStorage)),
+  )
+  for (const pan of [
+    '4242424242424242',
+    '4242 4242 4242 4242',
+    '5555555555554444',
+    '378282246310005',
+  ])
+    expect(saved).not.toContain(pan)
+  expect(await count('booking')).toBe(1)
+})
+
+test('availability refreshes from the server while the seat map stays open', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await seats(page)
+  const response = page.waitForResponse(
+    (r) =>
+      r.request().method() === 'GET' &&
+      r.url().endsWith(`/events/${EVENT}/seats`),
+  )
+  await page.clock.fastForward(16_000)
+  const map = await (await response).json()
+  expect(map.eventId).toBe(EVENT)
+  expect(Number.isFinite(Date.parse(map.asOf))).toBe(true)
+  await expect(page.getByText(/Availability updated/)).toBeVisible()
+  expect(await count('seat_hold')).toBe(0)
 })

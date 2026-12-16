@@ -63,7 +63,7 @@ Future static hosting must serve `frontend/dist/` with navigation fallback to
 current Compose uses runtime Vite environment instead. No public deployment, reverse
 proxy or browser-only API simulation is included. The browser test contract uses
 `compose.e2e.yaml`: separate project/network, tmpfs `seatline_e2e` DB, no host database
-ports, 15-second holds and pinned Playwright Chromium. `E2E_API_URL` and
+ports, 30-second holds and pinned Playwright Chromium. `E2E_API_URL` and
 `E2E_DATABASE_URL` are required, not inherited from the demo environment. Its cleanup
 `docker compose -f compose.e2e.yaml down --volumes` affects only the test project.
 

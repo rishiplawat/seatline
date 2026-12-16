@@ -4,7 +4,11 @@ import { ArrowLeft, CalendarDays, Clock, MapPin } from 'lucide-react'
 import { formatEventDate } from '@/lib/seatline/format'
 import { useEvent } from '@/lib/seatline/hooks'
 import { ApiError } from '@/lib/seatline/api'
-import { artworkFor, categoryLabel } from '@/lib/seatline/presentation'
+import {
+  artworkFor,
+  categoryLabel,
+  eventDescription,
+} from '@/lib/seatline/presentation'
 import type { ApiEvent } from '@/lib/seatline/types'
 import { AppLink } from './app-link'
 import { buttonStyles } from './button-styles'
@@ -52,7 +56,7 @@ export function EventDetail({ id }: { id: string }) {
               About the event
             </h2>
             <p className="max-w-2xl text-xl leading-relaxed text-pretty">
-              {event.description}
+              {eventDescription(event.description)}
             </p>
           </section>
           <EventFacts event={event} />
@@ -65,8 +69,7 @@ export function EventDetail({ id }: { id: string }) {
             </h2>
             <p className="leading-relaxed text-muted-foreground">
               Choose your seats on the map, then reserve them to hold them for a
-              few minutes while you check out. Checkout is simulated: no card
-              details are taken and no real tickets are issued.
+              few minutes while you check out.
             </p>
           </section>
         </div>

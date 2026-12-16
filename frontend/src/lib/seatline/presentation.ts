@@ -44,11 +44,15 @@ export function artworkFor(key: string): Artwork {
   return ARTWORK[key] ?? FALLBACK_ARTWORK
 }
 
+// Keep the catalogue's seed disclaimer out of editorial copy; the site banner covers it.
+export const eventDescription = (description: string) =>
+  description.replace(/\s*Fictional event\.\s*$/i, '').replace(/\u2014/g, '-')
+
 export const CATEGORY_LABELS: Record<string, string> = {
   MUSIC: 'Music',
   CLASSICAL: 'Classical',
   THEATRE: 'Theatre',
-  DEMO: 'Demo',
+  DEMO: 'Studio',
 }
 
 export function categoryLabel(code: CategoryCode) {

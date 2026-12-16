@@ -43,11 +43,11 @@ export function SiteFooter() {
             </div>
             <div className="flex flex-col gap-3">
               <h2 className="font-display text-base font-semibold">
-                This demo
+                Your next night out
               </h2>
               <p className="max-w-52 leading-relaxed text-ink-muted">
-                Events are fictional. Payments are simulated — no card details
-                are collected and no tickets are issued.
+                From the first note to the final curtain. Find something worth
+                being there for.
               </p>
             </div>
           </div>

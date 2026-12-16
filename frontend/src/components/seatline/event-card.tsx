@@ -35,7 +35,7 @@ export function EventCard({
           </div>
           {event.category === 'DEMO' && (
             <span className="absolute top-3 right-3 rounded-full bg-ink px-2.5 py-1 text-xs text-ink-foreground">
-              Demo fixture
+              Studio session
             </span>
           )}
         </div>

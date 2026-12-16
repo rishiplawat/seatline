@@ -23,7 +23,7 @@ export function Organiser({ account }: { account: DemoAccount }) {
       </h1>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
         <p className="text-muted-foreground">
-          Fictional event totals and simulated revenue. Snapshot:{' '}
+          Event totals and revenue. Snapshot:{' '}
           {new Date(data.asOf).toLocaleString('en-GB')}.
         </p>
         <button
@@ -52,7 +52,7 @@ export function Organiser({ account }: { account: DemoAccount }) {
               ))}
             </dl>
             <p className="mt-6 border-t pt-4 text-sm">
-              Simulated revenue{' '}
+              Revenue{' '}
               <strong className="float-right">
                 {formatMoney(e.simulated_revenue_minor, e.currency)}
               </strong>
@@ -63,7 +63,7 @@ export function Organiser({ account }: { account: DemoAccount }) {
       <p role="status" className="mt-8 text-sm text-muted-foreground">
         Optional catalogue cache:{' '}
         {data.catalogueCache.status === 'DEGRADED'
-          ? 'Degraded — catalogue reads fall back to PostgreSQL.'
+          ? 'Degraded - catalogue reads fall back to PostgreSQL.'
           : 'No known failure.'}{' '}
         No event editing or customer management is available.
       </p>

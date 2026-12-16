@@ -1,4 +1,4 @@
-# Frontend handoff and v0 brief — API v1
+# Frontend handoff and v0 brief - API v1
 
 Reviewed against the implementation on 16 December 2026: [DTOs](../backend/src/main/java/dev/seatline/api/Models.java),
 [reservation logic](../backend/src/main/java/dev/seatline/reservations/Reservations.java),
@@ -24,6 +24,25 @@ Confirmed bookings are displayed only after owned booking retrieval. At countdow
 zero the client stops new checkout and refreshes server hold/map state; unresolved
 checkout takes priority over apparent expiry. These are browser recovery aids;
 PostgreSQL still enforces all inventory and ownership guarantees.
+
+Current checkout uses a local card form instead of outcome buttons. It validates
+name, number length/Luhn checksum, expiry through the end of the stated UTC month,
+and a 3-digit CVV (4 for Amex). A valid format with a mismatched network submits
+`DECLINE`; a matching Visa/Mastercard/Amex format submits `SUCCESS`. Mastercard
+prefixes are 51-55 and 2221-2720; Visa starts 4, Amex 34/37. This is form validation,
+not issuer authorisation. **Card fields never leave component memory**: requests
+and saved intents contain only the existing outcome, hold ID and idempotency key.
+Quick-fill profiles Alice/Bob/Organiser/Guest use [public test cards](https://docs.stripe.com/testing#cards)
+and future expiries; they do not switch identity or relax roles. On a definite
+decline, fields remain for correction; reload clears fields, and pending checkout
+recovery replays the saved outcome without requiring them again.
+
+Product copy uses one persistent “Demo - fictional events and simulated payments”
+banner and `(demo)` account labels. Editorial descriptions omit the seed's trailing
+“Fictional event.” sentence; backend catalogue records and API routes are unchanged.
+Live seat maps poll every 15 seconds while visible and refresh on focus. `asOf` is
+the last server snapshot time. Event dates remain fixed 2027 catalogue dates; no
+display-only date shifting or automatic retiming of existing bookings is implemented.
 
 ## Integration and demo identity
 
@@ -204,7 +223,7 @@ after a resolved conflict/decline uses a new key. Backend keys have no automatic
 `{"outcome":"DECLINE"}` deterministically returns 402 and leaves an active hold
 available for another simulator attempt until expiry/cancellation. Display the
 decline, retain the countdown, and use a new key for a fresh SUCCESS/DECLINE attempt.
-Never collect card details, contact a payment provider or present real ticket delivery.
+Never transmit/store card fields, contact a payment provider or present real ticket delivery.
 
 ## Errors and organiser scope
 
@@ -273,7 +292,7 @@ and explicit Alice/Bob/Organiser account selection.
 | Discovery | Desktop editorial hero, search/filter bar and event grid; mobile stacked cards with a filter sheet using only q/category/city. |
 | Event details | Prominent art, description, date/venue/city and clear seat-selection CTA; mobile content hierarchy and sticky CTA. |
 | Seat selection | Desktop map plus selection/price summary; mobile zoomable map and expandable selection tray with sticky reserve CTA. Keyboard-operable seats, non-colour-only legend and readable row/seat labels. |
-| Checkout | Owned hold, authoritative countdown, seats and total; desktop summary beside simulator controls, mobile stacked summary/actions. SUCCESS/DECLINE controls clearly labelled; no card form. |
+| Checkout | Owned hold, authoritative countdown, seats and total; desktop summary beside the validated card form, mobile stacked summary/actions. Pay CTA and inline validation/decline errors; card fields stay in browser memory. |
 | Confirmation | Confirmed simulated booking reference, selected seats, total and event details; clear route to My bookings on either viewport. |
 | My bookings | Paginated owned bookings with event details; desktop list/cards, mobile single-column cards and accessible paging. |
 | Small organiser view | Read-only per-event total/held/booked/derived available counts and simulated revenue; desktop compact table, mobile event cards. No administration controls. |

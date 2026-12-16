@@ -204,8 +204,7 @@ function ReserveNote({
   }
   return (
     <p className={cn('text-sm leading-relaxed', calm)}>
-      Reserving holds your seats briefly while you check out. Payment is
-      simulated and nothing is charged.
+      Reserving holds your seats briefly while you check out.
     </p>
   )
 }

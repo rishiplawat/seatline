@@ -24,6 +24,8 @@ import { buttonStyles } from './button-styles'
 import { HoldCountdown, useHoldRemaining } from './hold-countdown'
 import { Loading, Problem } from './status-panel'
 import { EventArtwork } from './event-artwork'
+import { PaymentForm } from './payment-form'
+import { EMPTY_CARD, type CardFields } from '@/lib/seatline/payment'
 
 export function SeatSummary({
   seats,
@@ -72,6 +74,8 @@ export function Checkout({
   )
   const [releaseError, setReleaseError] = useState<unknown>(null)
   const [releasing, setReleasing] = useState(false)
+  const [card, setCard] = useState<CardFields>(EMPTY_CARD)
+  useEffect(() => setCard(EMPTY_CARD), [id])
   const releaseRunning = useRef(false)
   const expiryChecked = useRef<string | null>(null)
   const alive = useRef(true)
@@ -158,9 +162,6 @@ export function Checkout({
       <h1 className="mt-6 font-display text-5xl font-bold tracking-tight md:text-6xl">
         Your seats, almost yours.
       </h1>
-      <p className="mt-3 text-muted-foreground">
-        Checkout simulator · No money is charged. No card details are needed.
-      </p>
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
         <section
           className="flex flex-col gap-5 rounded-3xl border bg-card p-6 md:p-8"
@@ -194,7 +195,7 @@ export function Checkout({
         </section>
         <section
           className="flex flex-col items-start gap-6 rounded-3xl border bg-card p-6 md:p-8"
-          aria-label="Payment simulator"
+          aria-label="Payment"
         >
           {renderPaymentControls()}
         </section>
@@ -211,7 +212,7 @@ export function Checkout({
           <p role="status">
             {state.phase === 'stalled'
               ? 'The result is still uncertain. Check the original request again when connected.'
-              : 'Resolving the original simulated checkout. Please keep this request while we check.'}
+              : 'Resolving your checkout. Please wait while we check.'}
           </p>
           <p className="text-sm text-muted-foreground">
             A timeout or elapsed countdown does not mean checkout failed. No new
@@ -306,26 +307,21 @@ export function Checkout({
       )
     return (
       <>
-        <h2 className="font-display text-3xl font-bold">
-          Complete your simulated booking
-        </h2>
+        <h2 className="font-display text-3xl font-bold">Payment details</h2>
         <HoldCountdown
           createdAt={hold!.createdAt}
           expiresAt={hold!.expiresAt}
           onExpired={() => void mutate().catch(() => undefined)}
         />
-        {state.phase === 'declined' && (
-          <div
-            role="alert"
-            className="rounded-xl border border-destructive/50 p-4"
-          >
-            <h3 className="font-semibold">Simulated payment declined</h3>
-            <p className="mt-2 text-sm">
-              Your hold is still active. A deliberate retry uses a new request
-              key.
-            </p>
-          </div>
-        )}
+        <PaymentForm
+          value={card}
+          onChange={setCard}
+          disabled={releasing}
+          declined={state.phase === 'declined'}
+          totalMinor={hold!.totalMinor}
+          currency={hold!.currency}
+          onPay={(outcome) => startCheckout(account, id, outcome)}
+        />
         {state.phase === 'failed' && state.error && (
           <p role="alert">
             {state.error.message} · Request ID: {state.error.requestId}
@@ -339,20 +335,6 @@ export function Checkout({
           </p>
         )}
         <div className="flex w-full flex-col gap-3">
-          <button
-            disabled={releasing}
-            onClick={() => startCheckout(account, id, 'SUCCESS')}
-            className={buttonStyles({ variant: 'lime', size: 'lg' })}
-          >
-            Simulate successful payment
-          </button>
-          <button
-            disabled={releasing}
-            onClick={() => startCheckout(account, id, 'DECLINE')}
-            className={buttonStyles({ variant: 'outline', size: 'lg' })}
-          >
-            Simulate declined payment
-          </button>
           <button
             disabled={releasing}
             onClick={async () => {

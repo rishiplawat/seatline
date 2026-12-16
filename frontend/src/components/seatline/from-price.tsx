@@ -4,7 +4,7 @@ import { formatMoney, summarizeSeatMap } from '@/lib/seatline/format'
 import { useSeatMap } from '@/lib/seatline/hooks'
 import { cn } from '@/lib/utils'
 
-/** "From £35" derived from the seat map — the catalogue has no starting-price field. */
+/** "From £35" derived from the seat map - the catalogue has no starting-price field. */
 export function FromPrice({
   eventId,
   className,

@@ -26,14 +26,11 @@ export function Confirmation({
   if (!booking) return <Loading label="Retrieving confirmed booking" />
   return (
     <article className="mx-auto max-w-4xl px-4 py-12 md:px-8 md:py-20">
-      <p className="mb-3 text-sm uppercase tracking-widest">
-        Payment simulator · Nothing charged
-      </p>
       <h1 className="font-display text-5xl font-bold tracking-tight md:text-7xl">
         You’re booked.
       </h1>
       <p className="mt-4 text-lg text-muted-foreground">
-        Your simulated booking is confirmed, {account.name}.
+        Your booking is confirmed, {account.name}.
       </p>
       <div className="mt-10 flex flex-col gap-5 rounded-3xl border bg-card p-6 md:p-8">
         {event && (
@@ -69,10 +66,6 @@ export function Confirmation({
             </dd>
           </div>
         </dl>
-        <p className="text-sm text-muted-foreground">
-          Fictional event · No real ticket, email or payment receipt will be
-          issued.
-        </p>
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
         <AppLink
@@ -107,7 +100,7 @@ function BookingRow({ booking }: { booking: ApiBooking }) {
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            Confirmed · Simulated booking
+            Confirmed
           </p>
           <h2 className="font-display text-2xl font-bold group-hover:underline">
             {event?.title ?? 'Your event'}
@@ -144,7 +137,7 @@ export function MyBookings({ account }: { account: DemoAccount }) {
   return (
     <section className="mx-auto max-w-5xl px-4 py-12 md:px-8 md:py-20">
       <p className="mb-3 text-sm text-muted-foreground">
-        {account.name} · Demo customer
+        {account.name} (demo)
       </p>
       <h1 className="font-display text-5xl font-bold tracking-tight md:text-6xl">
         My bookings

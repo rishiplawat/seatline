@@ -64,8 +64,7 @@ export function AccountGate({ role, children }: AccountGateProps) {
       <GateShell title="Choose a demo account to continue">
         <p className="max-w-lg leading-relaxed text-muted-foreground">
           Holds and bookings belong to a customer. Pick Alice or Bob to
-          continue. This is a demo profile, not a real sign-in. The server
-          verifies the selected identity before private requests are sent.
+          continue.
         </p>
         <div className="flex flex-wrap gap-3">
           <button
