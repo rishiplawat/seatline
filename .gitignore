@@ -1,0 +1,8 @@
+.tools/
+.env
+backend/target/
+*.log
+.idea/
+.vscode/
+*.iml
+__pycache__/

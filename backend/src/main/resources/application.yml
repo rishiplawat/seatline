@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: seatline
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/seatline?connectTimeout=3&socketTimeout=15}
+    username: ${DATABASE_USER:seatline}
+    password: ${DATABASE_PASSWORD:}
+    hikari:
+      maximum-pool-size: 12
+      connection-timeout: 3000
+      initialization-fail-timeout: 10000
+      connection-init-sql: "SET statement_timeout = '10s'"
+  flyway:
+    locations: classpath:db/migration
+    connect-retries: 3
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 250ms
+      timeout: 250ms
+      lettuce:
+        shutdown-timeout: 1s
+      repositories:
+        enabled: false
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 16KB
+    connection-timeout: 5s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+  health:
+    redis:
+      enabled: false
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    org.springframework.security: WARN
+seatline:
+  hold-duration: ${HOLD_DURATION:PT5M}
+  catalogue-version: ${CATALOGUE_VERSION:1}
+  cors-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+springdoc:
+  default-produces-media-type: application/json
+  api-docs:
+    path: /api/openapi
+  swagger-ui:
+    path: /docs
