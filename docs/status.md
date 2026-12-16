@@ -12,6 +12,9 @@ schema and the outcome-only payment API are unchanged.
 Native TypeScript/production build passed. Eight focused checks passed against the
 isolated real backend, including a lost 402 response, same-key replay after reload,
 correct reason/request ID, active hold and successful correction with a fresh key.
+GitHub backend tests passed, but two runtime image builds failed at the wrapper's
+single-attempt wget distribution download. The shell wrapper now prefers curl with
+bounded retries and visible errors; pinned version/SHA-256 checks remain unchanged.
 
 ## First portfolio release review
 
