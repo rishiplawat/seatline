@@ -27,10 +27,14 @@ export function Confirmation({
   return (
     <article className="mx-auto max-w-4xl px-4 py-12 md:px-8 md:py-20">
       <h1 className="font-display text-5xl font-bold tracking-tight md:text-7xl">
-        You’re booked.
+        {booking.status === 'REFUNDED'
+          ? 'Booking cancelled.'
+          : 'You’re booked.'}
       </h1>
       <p className="mt-4 text-lg text-muted-foreground">
-        Your booking is confirmed, {account.name}.
+        {booking.status === 'REFUNDED'
+          ? `Your refund is complete, ${account.name}. The seats have been released.`
+          : `Your booking is confirmed, ${account.name}.`}
       </p>
       <div className="mt-10 flex flex-col gap-5 rounded-3xl border bg-card p-6 md:p-8">
         {event && (
@@ -100,7 +104,9 @@ function BookingRow({ booking }: { booking: ApiBooking }) {
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
-            Confirmed
+            {booking.status === 'REFUNDED'
+              ? 'Cancelled - refunded'
+              : 'Confirmed'}
           </p>
           <h2 className="font-display text-2xl font-bold group-hover:underline">
             {event?.title ?? 'Your event'}

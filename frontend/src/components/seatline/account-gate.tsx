@@ -86,7 +86,7 @@ export function AccountGate({ role, children }: AccountGateProps) {
     ) : (
       <GateShell title="Choose the Organiser demo account">
         <p className="max-w-lg leading-relaxed text-muted-foreground">
-          The organiser summary is a read-only view for the Organiser demo
+          View event totals and manage booking refunds with the Organiser demo
           profile.
         </p>
         <button

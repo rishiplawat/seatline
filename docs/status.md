@@ -1,6 +1,46 @@
 # Project handoff — 16 December 2026
 
-## Frontend milestone
+## First portfolio release review
+
+This revision adds organiser booking cancellation/full refunds and limits autofill
+to the selected account plus Guest. Refunded bookings remain in customer history;
+seats are released atomically, revenue is net of refunds, and repeated requests
+return the same ledger record. No customer identities are exposed to the organiser.
+
+The local backend `verify` run passed **10 unit + 24 PostgreSQL/Redis integration
+tests**, with no failures/skips. New tests deliberately overlap duplicate refunds
+and confirmation retries and prove an old refund cannot release newly allocated
+seats. The authentication startup test now uses an empty non-demo schema: V3 exposed
+its prior dependence on demo-only migration history. The production-auth guard was
+not weakened or bypassed.
+
+The browser release run passed 27 of 28 checks, including Firefox and WebKit booking
+smokes. Its sole failure was a test helper expecting desktop text after a mobile
+viewport change; the corrected refund/autofill check and new lost-refund-response
+recovery check both passed in a focused two-test run. Per-test page/console errors and
+failed HTTP/network observations are collected; expected business errors and explicit
+`[transport]` faults are distinguished from unexpected failures. All application
+checks use the isolated `seatline_e2e` database, never the workstation demo database.
+
+Rendered desktop discovery/checkout and the mobile refund dialog were inspected.
+The dialog fits the viewport, starts focus on Keep booking, restores focus after
+Escape, and prevents duplicate submission. Screenshots in `.tools/release-browser-evidence/`
+record the review; the current real-API discovery capture is committed under
+`docs/images/`. Test reports/traces remain ignored. Native TypeScript/build/format
+checks passed. The fresh-checkout Docker path does not depend on ignored `.tools/`
+or reference-export files. Git history and current exclusions were checked for
+environment files, downloaded tools, database files and generated output.
+
+GitHub Actions is the clean-checkout verification of each published revision; the
+README badges link to the actual backend and frontend runs. Local evidence lives in
+`.tools/release-backend-verify.log`, `.tools/release-e2e.log`, and
+`.tools/release-refund-browser.log`. The initial release review includes representative
+Firefox/WebKit smoke coverage, not a full browser/device/accessibility certification.
+The simulator intentionally uses public demo identities, local card validation,
+full refunds without a payment provider, fixed 2027 events and local-only Compose.
+There is no deployed public API, browser-only mode, event editor or external service.
+
+## Frontend milestone (previous verification)
 
 The premium React/TypeScript/Vite client is implemented and connected to the real
 backend. Discovery filters/paging, event details, keyboard/touch seat selection,
@@ -140,7 +180,7 @@ Earlier native PostgreSQL verification is superseded by the full container-backe
 Local evidence is in ignored `.tools/full-verification.log`,
 `.tools/container-build.log`, `.tools/compose-start.log`,
 `.tools/container-smoke.log`, `.tools/container-api.log` and Maven reports under
-`backend/target/`. GitHub Actions itself has not run: the repository has not been pushed.
+`backend/target/`. At that backend checkpoint, GitHub Actions had not yet run.
 Mockito emits a Java-agent warning and compilation reports Jackson API deprecations;
 these did not fail verification. No benchmark or throughput claims are made.
 

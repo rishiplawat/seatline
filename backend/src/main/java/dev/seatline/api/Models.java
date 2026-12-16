@@ -54,7 +54,12 @@ public final class Models {
       Instant confirmedAt,
       String currency,
       long totalMinor,
-      List<SelectedSeat> seats) {}
+      List<SelectedSeat> seats,
+      String status,
+      Instant refundedAt) {}
+
+  public record Refund(
+      UUID id, UUID bookingId, Instant refundedAt, long amountMinor, String currency) {}
 
   public record BookingPage(List<Booking> items, int page, int size, long total) {}
 

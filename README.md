@@ -1,5 +1,8 @@
 # Seatline
 
+[![Backend verification](https://github.com/rishiplawat/seatline/actions/workflows/backend.yml/badge.svg)](https://github.com/rishiplawat/seatline/actions/workflows/backend.yml)
+[![Frontend verification](https://github.com/rishiplawat/seatline/actions/workflows/frontend.yml/badge.svg)](https://github.com/rishiplawat/seatline/actions/workflows/frontend.yml)
+
 A concurrent event-ticket booking simulator for a graduate engineering portfolio.
 Fictional seated events, temporary holds, deterministic simulated checkout, booking
 history and an organiser summary. **No real payments, tickets or customer records.**
@@ -15,7 +18,9 @@ Java 21 · Spring Boot 4.2.0 · Maven Wrapper · PostgreSQL 18.6 · Flyway · Re
 · JUnit/Testcontainers · OpenAPI · JSON logs/request IDs · GitHub Actions.
 Dependency versions and container digests are pinned; there are no paid services.
 
-## Start on Windows
+![Seatline discovery screen, captured against the real API](docs/images/discovery.png)
+
+## Quick start (fresh checkout)
 
 Install/start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
 using Linux containers and its documented WSL 2 prerequisites. No Kubernetes is needed.
@@ -27,24 +32,18 @@ docker compose version
 docker info
 ```
 
-From this folder:
+Clone the repository, then run from its root (PowerShell):
 
 ```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+git clone https://github.com/rishiplawat/seatline.git
+cd seatline
+Copy-Item .env.example .env
 docker compose --profile frontend up -d --build --wait --wait-timeout 120
-Invoke-RestMethod http://localhost:8080/api/v1/meta
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
 ```
 
-The execution-policy flag applies only to that PowerShell process. The smoke script
-uses built-in .NET HTTP support; it verifies identities, event/seats, hold acquisition,
-Bob's 409 conflict, checkout, confirmation replay with the same booking ID, and history.
-Each successful run books one fictional seat. The six-seat fixture can be used six
-times from a fresh database; pass `-EventId <another-event-uuid>` or reset demo data.
-If ports are occupied, change API_PORT/POSTGRES_PORT/REDIS_PORT in `.env`, then pass
-`-BaseUrl http://localhost:<API_PORT>` to the smoke script.
-The prepared workstation's ignored `.env` uses PostgreSQL port 15432 and Redis
-port 16379 because Windows rejected binding PostgreSQL to 5432. The API stays on 8080.
+This path needs Git and Docker Desktop with Linux containers and reachable Compose.
+No host JDK, Node.js, ignored tools or v0 export is needed. If dependency ports are
+occupied, set POSTGRES_PORT=15432 and REDIS_PORT=16379 in `.env`.
 
 **Website: http://localhost:5173** · API: http://localhost:8080/api/v1/events · Swagger UI: http://localhost:8080/docs
 · OpenAPI: http://localhost:8080/api/openapi. The demo API and dependencies bind to
@@ -118,7 +117,7 @@ Browse as Guest; filter by search/category/city and open event details. Choose s
 use **Alice (demo)** to fill the card form, then **Pay**. To try a decline, select
 Mastercard while keeping Alice's Visa number, then pay. Correct the network to Visa
 and retry while the hold is active. Inspect the
-confirmation and My bookings. The Organiser account shows read-only totals only.
+confirmation and My bookings. The Organiser account shows totals and bookings; Remove reservation opens a confirmation dialog for a full refund and seat release.
 
 For contention, use a separate browser/private context as Bob, select the same free
 seat in both contexts, then reserve as Alice followed by Bob. Bob sees a conflict;
@@ -134,7 +133,7 @@ unavailable/corrupt storage blocks new writes. Clearing storage removes client r
 references; confirmed bookings remain in server-side My bookings.
 
 The payment form validates name, card format/Luhn checksum, expiry and security code
-(3 digits for Visa/Mastercard, 4 for American Express). All four quick-fill profiles
+(3 digits for Visa/Mastercard, 4 for American Express). Only the selected account and Guest quick-fill profiles
 use public test numbers with a generated future expiry. Choosing a card profile never
 changes the signed-in account or its permissions. Card fields exist only in component
 memory: no storage, logging or transmission; the API still receives only an outcome.
@@ -159,81 +158,26 @@ cd backend
 
 CI runs this full command with real PostgreSQL and Redis containers, then validates
 Compose, builds/starts the runtime image, and runs the HTTP smoke script. Missing Docker makes integration verification
-FAIL, never silently skip. Nothing publishes images or deploys. No CI run on GitHub
-is claimed until this repository is actually published (it has not been pushed).
+FAIL, never silently skip. Nothing publishes images or deploys. See the workflow badges and release evidence for actual CI results.
 
 For unit tests only: `backend\mvnw.cmd -f backend/pom.xml test`. This is not full
 verification. Tests deliberately overlap using barriers and PostgreSQL lock blockers,
 with separate connections, and assert persisted allocations/bookings. Time is
 controlled in test source; there is no production clock-changing endpoint.
 
-## Optional native fallback (prepared workstation)
+## API smoke check (optional)
 
-Docker Desktop and Temurin JDK 21 are now installed on this workstation. Compose is
-the normal runtime. The earlier implementation session also prepared ignored `.tools/` containing a maintained
-Temurin JDK 21.0.13+9, Maven, and a native PostgreSQL 18.6 cluster on 127.0.0.1:55432.
-These are project-local downloads, not globally installed tools or committed assets.
-The cluster uses trust authentication on loopback solely for fictional local data.
-Redis is intentionally unavailable in this native path; catalogue fallback is visible.
-
-The following helper works on this prepared workstation and runs the API in the
-foreground, in a separate `seatline_demo` schema from the integration-test tables:
+Use Swagger UI at http://localhost:8080/docs, or run the low-dependency script:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-native-demo.ps1
-# In another PowerShell terminal:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
 ```
 
-Ctrl+C stops the API. Stop only this native PostgreSQL cluster using:
-
-```powershell
-& .\.tools\postgres\bin\pg_ctl.exe -D .tools/pgdata -m fast -w stop
-```
-
-For a fresh checkout, prefer Compose; the ignored binaries are not supplied by Git.
-To rebuild/re-run the PostgreSQL suite here without Docker:
-
-```powershell
-$env:JAVA_HOME = Join-Path (Get-Location) '.tools\jdk-21.0.13+9'
-$env:MAVEN_USER_HOME = Join-Path (Get-Location) '.tools\maven-home'
-$repo = Join-Path (Get-Location) '.tools\m2'
-& .\backend\mvnw.cmd -f backend/pom.xml "-Dmaven.repo.local=$repo" -B verify '-Dit.test=ReservationIT' '-Dseatline.test.database-url=jdbc:postgresql://127.0.0.1:55432/postgres'
-```
-
-That command needs this cluster running. External database test mode is explicit,
-uses real PostgreSQL, and **truncates the selected database's simulator tables between
-tests**: use a dedicated disposable database only. It does not run the Redis/container
-health suite. Exact executed checks and remaining limitations are in [status](docs/status.md).
-
-## Manual API example (PowerShell)
-
-```powershell
-$base = 'http://localhost:8080/api/v1'
-$alice = @{ Authorization = 'Bearer demo-alice-token' }
-$bob = @{ Authorization = 'Bearer demo-bob-token' }
-Invoke-RestMethod "$base/me" -Headers $alice
-$events = Invoke-RestMethod "$base/events?category=MUSIC&size=10"
-$eventId = $events.items[0].id
-$map = Invoke-RestMethod "$base/events/$eventId/seats"
-$seatId = ($map.seats | Where-Object availability -eq AVAILABLE | Select-Object -First 1).id
-$alice['Idempotency-Key'] = [guid]::NewGuid().ToString()
-$body = @{ eventId = $eventId; seatIds = @($seatId) } | ConvertTo-Json
-$hold = Invoke-RestMethod "$base/holds" -Method Post -Headers $alice -ContentType application/json -Body $body
-$bob['Idempotency-Key'] = [guid]::NewGuid().ToString()
-# Expected HTTP 409 SEAT_UNAVAILABLE:
-try { Invoke-RestMethod "$base/holds" -Method Post -Headers $bob -ContentType application/json -Body $body } catch { $_.ErrorDetails.Message }
-$alice['Idempotency-Key'] = [guid]::NewGuid().ToString()
-$booking = Invoke-RestMethod "$base/holds/$($hold.id)/simulated-checkout" -Method Post -Headers $alice -ContentType application/json -Body '{"outcome":"SUCCESS"}'
-# Replay using the same key/body returns the same booking:
-Invoke-RestMethod "$base/holds/$($hold.id)/simulated-checkout" -Method Post -Headers $alice -ContentType application/json -Body '{"outcome":"SUCCESS"}'
-Invoke-RestMethod "$base/bookings/$($booking.id)" -Headers $alice
-```
-
-Organiser token: `demo-organiser-token`; `GET /api/v1/organiser/summary` is restricted
-to its role. Holds/bookings are customer-owned. These published demo tokens are
-available only in the explicit demo profile; non-demo startup fails until real auth
-is implemented. There is no enterprise identity support or real payment integration.
+Each successful smoke run books one fictional seat. The script demonstrates Alice
+winning a hold, Bob receiving a conflict, confirmation replay and owned history.
+Backend CI runs it only against its own disposable database. Tokens are intentionally
+public: `demo-alice-token`, `demo-bob-token`, `demo-organiser-token`. The API accepts
+them only under the explicit demo profile; they are not production credentials.
 
 ## Design and handoff
 
@@ -249,8 +193,7 @@ is implemented. There is no enterprise identity support or real payment integrat
 The original v0 export remains untouched as ignored local reference material at
 `seatline-v0-export/` (this checkout's actual location). Its mock API/store are not
 part of the running app. Asset provenance is retained in [frontend/ASSETS.md](frontend/ASSETS.md).
-There are no mock booking fallbacks, real payments, ticket delivery or organiser
-editing controls. The featured event/filter options and artwork manifest are explicit
+There are no mock booking fallbacks, real payments, ticket delivery or event editing controls. The featured event/filter options and artwork manifest are explicit
 presentation configuration, separate from backend data. A generic studio image is
 the fallback for unknown artwork keys.
 

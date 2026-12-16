@@ -3,6 +3,7 @@ import { formatMoney } from '@/lib/seatline/format'
 import type { DemoAccount } from '@/lib/seatline/types'
 import { Loading, Problem } from './status-panel'
 import { buttonStyles } from './button-styles'
+import { OrganiserBookings } from './organiser-bookings'
 export function Organiser({ account }: { account: DemoAccount }) {
   const { data, error, mutate, isValidating } = useOrganiserSummary(account)
   if (error)
@@ -16,7 +17,7 @@ export function Organiser({ account }: { account: DemoAccount }) {
   return (
     <section className="mx-auto max-w-7xl px-4 py-12 md:px-8 md:py-20">
       <p className="mb-3 text-sm uppercase tracking-wide text-muted-foreground">
-        Organiser · Read-only
+        Organiser
       </p>
       <h1 className="font-display text-5xl font-bold tracking-tight md:text-6xl">
         A view from backstage.
@@ -52,7 +53,7 @@ export function Organiser({ account }: { account: DemoAccount }) {
               ))}
             </dl>
             <p className="mt-6 border-t pt-4 text-sm">
-              Revenue{' '}
+              Revenue after refunds{' '}
               <strong className="float-right">
                 {formatMoney(e.simulated_revenue_minor, e.currency)}
               </strong>
@@ -60,6 +61,13 @@ export function Organiser({ account }: { account: DemoAccount }) {
           </li>
         ))}
       </ul>
+      <OrganiserBookings
+        account={account}
+        eventTitles={Object.fromEntries(
+          data.events.map((event) => [event.event_id, event.title]),
+        )}
+        onRefund={() => void mutate().catch(() => undefined)}
+      />
       <p role="status" className="mt-8 text-sm text-muted-foreground">
         Optional catalogue cache:{' '}
         {data.catalogueCache.status === 'DEGRADED'

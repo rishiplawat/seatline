@@ -98,12 +98,61 @@ class ReservationIT {
 
   @BeforeEach
   void reset() {
-    jdbc.execute("truncate booking,allocation,hold_seat,seat_hold,idempotency");
+    jdbc.execute("truncate booking_refund,booking,allocation,hold_seat,seat_hold,idempotency");
     NOW.set(Instant.parse("2027-01-01T00:00:00Z"));
   }
 
   static UUID seat(int n) {
     return UUID.fromString("20000000-0000-0000-0000-" + String.format("%012d", n));
+  }
+
+  @Test
+  void simultaneousRefundsReleaseAllSeatsOnceAndCannotReleaseAReplacementOwnersSeats()
+      throws Exception {
+    UUID hold = holdId(reservations.create("alice", "held", input(1, 2)));
+    UUID booking =
+        holdId(reservations.confirm("alice", "paid", hold, new Confirm(PaymentOutcome.SUCCESS)));
+    var results =
+        overlap(
+            seat(1),
+            () -> Idempotency.Outcome.of(200, reservations.refund(booking)),
+            () -> Idempotency.Outcome.of(200, reservations.refund(booking)));
+    assertThat(results)
+        .extracting(r -> ((Refund) r.body()).id())
+        .containsOnly(((Refund) results.getFirst().body()).id());
+    assertThat(jdbc.queryForObject("select count(*) from booking_refund", Integer.class))
+        .isEqualTo(1);
+    assertThat(jdbc.queryForObject("select count(*) from allocation", Integer.class)).isZero();
+    assertThat(reservations.booking("alice", booking).status()).isEqualTo("REFUNDED");
+    assertThat(reservations.booking("alice", booking).refundedAt()).isEqualTo(NOW.get());
+    assertThat(reservations.bookings("alice", 0, 20).items()).hasSize(1);
+    assertThat(reservations.create("bob", "replacement", input(1, 2)).status()).isEqualTo(201);
+    reservations.refund(booking);
+    assertThat(jdbc.queryForObject("select count(*) from allocation", Integer.class)).isEqualTo(2);
+    assertCode(
+        reservations.confirm("alice", "after-refund", hold, new Confirm(PaymentOutcome.SUCCESS)),
+        409,
+        "BOOKING_REFUNDED");
+    assertThat(
+            reservations
+                .confirm("alice", "paid", hold, new Confirm(PaymentOutcome.SUCCESS))
+                .replayed())
+        .isTrue();
+    assertThat(jdbc.queryForObject("select count(*) from booking", Integer.class)).isEqualTo(1);
+  }
+
+  @Test
+  void refundAndConfirmationRetryCannotReconfirmOrDuplicateABooking() throws Exception {
+    UUID hold = holdId(reservations.create("alice", "held", input(1)));
+    UUID booking =
+        holdId(reservations.confirm("alice", "paid", hold, new Confirm(PaymentOutcome.SUCCESS)));
+    overlap(
+        seat(1),
+        () -> Idempotency.Outcome.of(200, reservations.refund(booking)),
+        () -> reservations.confirm("alice", "retry", hold, new Confirm(PaymentOutcome.SUCCESS)));
+    assertThat(reservations.hold("alice", hold).status()).isEqualTo("REFUNDED");
+    assertThat(jdbc.queryForObject("select count(*) from booking", Integer.class)).isEqualTo(1);
+    assertThat(jdbc.queryForObject("select count(*) from allocation", Integer.class)).isZero();
   }
 
   static CreateHold input(int... seats) {
@@ -587,6 +636,9 @@ class ReservationIT {
             new SpringApplicationBuilder(SeatlineApplication.class)
                 .run(
                     "--spring.profiles.active=production",
+                    // An empty non-demo schema isolates auth startup from demo-only migration
+                    // history.
+                    "--spring.flyway.default-schema=production_auth_test",
                     "--server.port=0",
                     "--spring.datasource.url=" + url,
                     "--spring.datasource.username=" + user,

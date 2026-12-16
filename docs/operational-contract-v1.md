@@ -83,7 +83,8 @@ its failure must not withdraw booking readiness. Other management endpoints are
 denied. Startup has bounded database retries and Compose health deadlines. Existing
 containers are not endlessly restarted by a restart policy.
 
-Flyway V1 creates schema; the demo-only migration location adds V2 fictional events
+Flyway V1 creates schema; V3 adds the refund ledger and REFUNDED hold status without
+deleting existing bookings. The demo-only migration location adds V2 fictional events
 once. Repeated startup validates migration checksums and does not re-seed over
 bookings. Never edit an applied migration: add a versioned migration. No Hibernate
 DDL, destructive schema auto-generation, or per-request seeding. Catalogue changes

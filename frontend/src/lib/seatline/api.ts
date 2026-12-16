@@ -1,5 +1,6 @@
 import type {
   ApiBooking,
+  ApiRefund,
   ApiErrorBody,
   ApiEvent,
   ApiHold,
@@ -162,11 +163,12 @@ function validateWrite<T extends ApiHold | ApiBooking>(
     !Array.isArray(d.seats) ||
     !Number.isSafeInteger(d.totalMinor) ||
     typeof d.currency !== 'string' ||
-    ('status' in d
-      ? !['ACTIVE', 'EXPIRED', 'CANCELLED', 'CONFIRMED'].includes(d.status) ||
-        !Number.isFinite(Date.parse(d.expiresAt))
-      : typeof d.holdId !== 'string' ||
-        !Number.isFinite(Date.parse(d.confirmedAt)))
+    ('holdId' in d
+      ? typeof d.holdId !== 'string' ||
+        !Number.isFinite(Date.parse(d.confirmedAt))
+      : !['ACTIVE', 'EXPIRED', 'CANCELLED', 'CONFIRMED', 'REFUNDED'].includes(
+          d.status,
+        ) || !Number.isFinite(Date.parse(d.expiresAt)))
   ) {
     throw new ApiError(502, {
       code: 'INVALID_RESPONSE',
@@ -210,3 +212,21 @@ export async function findBookingByHold(account: DemoAccount, holdId: string) {
   }
   return null
 }
+
+export const listOrganiserBookings = async (
+  account: DemoAccount,
+  page: number,
+) =>
+  (
+    await request<ApiPage<ApiBooking>>(
+      `/organiser/bookings?page=${page}&size=10`,
+      { account },
+    )
+  ).data
+export const refundBooking = async (account: DemoAccount, id: string) =>
+  (
+    await request<ApiRefund>(`/organiser/bookings/${pathId(id)}/refund`, {
+      account,
+      method: 'POST',
+    })
+  ).data

@@ -15,6 +15,7 @@ import {
 } from '@/lib/seatline/payment'
 import type { CheckoutOutcome } from '@/lib/seatline/types'
 import { buttonStyles } from './button-styles'
+import { useDemoAccount } from './demo-account-provider'
 
 type Props = {
   value: CardFields
@@ -35,6 +36,8 @@ export function PaymentForm({
   currency,
 }: Props) {
   const [errors, setErrors] = useState<CardErrors>({})
+  const { account } = useDemoAccount()
+  const profiles: CardProfile[] = account ? [account.id, 'guest'] : ['guest']
   const form = useRef<HTMLFormElement>(null)
   function update(field: keyof CardFields, text: string) {
     onChange({ ...value, [field]: text })
@@ -153,22 +156,20 @@ export function PaymentForm({
         aria-label="Quick-fill cards"
       >
         <span className="w-full text-xs text-muted-foreground">Quick fill</span>
-        {(['alice', 'bob', 'organiser', 'guest'] as CardProfile[]).map(
-          (profile) => (
-            <button
-              key={profile}
-              type="button"
-              disabled={disabled}
-              className={buttonStyles({ variant: 'outline', size: 'sm' })}
-              onClick={() => {
-                onChange(sampleCard(profile, new Date(serverNow())))
-                setErrors({})
-              }}
-            >
-              {profile.charAt(0).toUpperCase() + profile.slice(1)} (demo)
-            </button>
-          ),
-        )}
+        {profiles.map((profile) => (
+          <button
+            key={profile}
+            type="button"
+            disabled={disabled}
+            className={buttonStyles({ variant: 'outline', size: 'sm' })}
+            onClick={() => {
+              onChange(sampleCard(profile, new Date(serverNow())))
+              setErrors({})
+            }}
+          >
+            {profile.charAt(0).toUpperCase() + profile.slice(1)} (demo)
+          </button>
+        ))}
       </div>
       {field('name', 'Name on card', 'Name as it appears on card', 80)}
       {field('number', 'Card number', '1234 5678 9012 3456', 23)}

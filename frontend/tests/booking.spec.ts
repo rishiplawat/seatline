@@ -4,6 +4,8 @@ import {
   type Page,
   type Browser,
   type Route,
+  firefox,
+  webkit,
 } from '@playwright/test'
 import pg from 'pg'
 
@@ -17,6 +19,8 @@ if (!API || !DB)
   )
 const token = (id: string) => `demo-${id}-token`
 const errors = new WeakMap<Page, string[]>()
+const networkNotes = new WeakMap<Page, string[]>()
+const unexpected = new WeakMap<Page, string[]>()
 test.beforeEach(async ({ page }) => {
   const sql = new pg.Client({ connectionString: DB })
   await sql.connect()
@@ -25,7 +29,7 @@ test.beforeEach(async ({ page }) => {
     if (result.rows[0].name !== 'seatline_e2e')
       throw new Error('Refusing to reset a non-E2E database')
     await sql.query(
-      'truncate booking,allocation,hold_seat,seat_hold,idempotency',
+      'truncate booking_refund,booking,allocation,hold_seat,seat_hold,idempotency',
     )
   } finally {
     await sql.end()
@@ -33,9 +37,40 @@ test.beforeEach(async ({ page }) => {
   const issues: string[] = []
   errors.set(page, issues)
   page.on('pageerror', (e) => issues.push(e.message))
+  const notes: string[] = [],
+    failures: string[] = []
+  networkNotes.set(page, notes)
+  unexpected.set(page, failures)
+  page.on('response', (response) => {
+    if (response.status() >= 400) {
+      const path = new URL(response.url()).pathname
+      notes.push(`${response.status()} ${path}`)
+      if (response.status() >= 500)
+        failures.push(`${response.status()} ${path}`)
+    }
+  })
+  page.on('requestfailed', (request) => {
+    const message = request.failure()?.errorText ?? ''
+    notes.push(`${message} ${new URL(request.url()).pathname}`)
+    if (!/ABORTED|abort|cancel/i.test(message))
+      failures.push(`${message} ${new URL(request.url()).pathname}`)
+  })
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      !/Failed to load resource/.test(message.text())
+    )
+      issues.push(message.text())
+  })
 })
-test.afterEach(async ({ page }) => {
+test.afterEach(async ({ page }, info) => {
   expect(errors.get(page) ?? []).toEqual([])
+  await info.attach('network-observations', {
+    body: JSON.stringify(networkNotes.get(page) ?? [], null, 2),
+    contentType: 'application/json',
+  })
+  if (!info.title.includes('[transport]'))
+    expect(unexpected.get(page) ?? []).toEqual([])
 })
 async function count(
   table: 'booking' | 'seat_hold' | 'allocation' | 'idempotency',
@@ -989,10 +1024,14 @@ test('card form validates inline, quick-fills every profile, and sends no card f
     page.getByText('Enter a valid card number.', { exact: true }),
   ).toBeVisible()
   expect(posts).toEqual([])
+  await expect(
+    page.getByRole('button', { name: 'Bob (demo)', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Organiser (demo)', exact: true }),
+  ).toHaveCount(0)
   for (const [profile, network, number] of [
     ['Alice', 'VISA', '4242 4242 4242 4242'],
-    ['Bob', 'MASTERCARD', '5555 5555 5555 4444'],
-    ['Organiser', 'AMEX', '3782 822463 10005'],
     ['Guest', 'MASTERCARD', '2223 0031 2200 3222'],
   ]) {
     await page
@@ -1033,6 +1072,229 @@ test('card form validates inline, quick-fills every profile, and sends no card f
   ])
     expect(saved).not.toContain(pan)
   expect(await count('booking')).toBe(1)
+})
+
+test('autofill follows the selected identity, and organiser refund confirmation releases seats with durable history', async ({
+  page,
+  request,
+}) => {
+  await reserve(page)
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  const id = await bookingId(page)
+  const alice = { Authorization: `Bearer ${token('alice')}` },
+    org = { Authorization: `Bearer ${token('organiser')}` }
+  expect(
+    (
+      await request.post(`${API}/organiser/bookings/${id}/refund`, {
+        headers: alice,
+      })
+    ).status(),
+  ).toBe(403)
+  expect(
+    (await request.post(`${API}/organiser/bookings/${id}/refund`)).status(),
+  ).toBe(401)
+  expect(
+    (
+      await request.get(`${API}/organiser/bookings?page=0&size=51`, {
+        headers: org,
+      })
+    ).status(),
+  ).toBe(400)
+  await page
+    .getByLabel('Demo account', { exact: true })
+    .selectOption('organiser')
+  await page.goto('/organiser')
+  await page
+    .getByRole('button', { name: 'Remove reservation', exact: true })
+    .click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Cancel and refund booking?',
+  })
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Keep booking', exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Remove reservation', exact: true }),
+  ).toBeFocused()
+  expect(
+    (
+      await (
+        await request.get(`${API}/bookings/${id}`, { headers: alice })
+      ).json()
+    ).status,
+  ).toBe('CONFIRMED')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page
+    .getByRole('button', { name: 'Remove reservation', exact: true })
+    .click()
+  await page.screenshot({
+    path: 'test-results/refund-dialog-mobile.png',
+    fullPage: true,
+  })
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBe(true)
+  await dialog
+    .getByRole('button', { name: 'Confirm refund', exact: true })
+    .dblclick()
+  await expect(
+    page.getByRole('status').filter({ hasText: /Refund complete/ }),
+  ).toBeVisible()
+  const first = await (
+    await request.post(`${API}/organiser/bookings/${id}/refund`, {
+      headers: org,
+    })
+  ).json()
+  const second = await (
+    await request.post(`${API}/organiser/bookings/${id}/refund`, {
+      headers: org,
+    })
+  ).json()
+  expect(second).toEqual(first)
+  expect(first.amountMinor).toBe(2500)
+  const map = await (await request.get(`${API}/events/${EVENT}/seats`)).json()
+  expect(
+    map.seats.find((s: { label: string }) => s.label === '1').availability,
+  ).toBe('AVAILABLE')
+  await page.getByLabel('Demo account', { exact: true }).selectOption('alice')
+  await page.goto(`/bookings/${id}`)
+  await expect(
+    page.getByRole('heading', { name: 'Booking cancelled.', exact: true }),
+  ).toBeVisible()
+  await page.goto('/bookings')
+  await expect(
+    page.getByText('Cancelled - refunded', { exact: true }),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await seats(page, 'bob')
+  await seat(page).click()
+  await page
+    .getByRole('button', { name: 'Reserve 1 seat', exact: true })
+    .click()
+  await expect(
+    page.getByRole('button', { name: 'Bob (demo)', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Guest (demo)', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Alice (demo)', exact: true }),
+  ).toHaveCount(0)
+  await page.getByRole('button', { name: 'Bob (demo)', exact: true }).click()
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  await bookingId(page)
+  // An old refund retry must not release Bob's new allocation.
+  await request.post(`${API}/organiser/bookings/${id}/refund`, { headers: org })
+  const current = await (
+    await request.get(`${API}/events/${EVENT}/seats`)
+  ).json()
+  expect(
+    current.seats.find((s: { label: string }) => s.label === '1').availability,
+  ).toBe('BOOKED')
+})
+
+for (const [name, engine] of [
+  ['Firefox', firefox],
+  ['WebKit', webkit],
+] as const) {
+  test(`${name} representative discovery, direct refresh, keyboard selection and booking`, async () => {
+    const browser = await engine.launch()
+    const context = await browser.newContext({
+      baseURL: 'http://localhost:5173',
+    })
+    const page = await context.newPage(),
+      issues: string[] = []
+    page.on('pageerror', (e) => issues.push(e.message))
+    try {
+      await page.goto('/')
+      await page
+        .getByRole('link', { name: 'Event details', exact: true })
+        .click()
+      await expect(page).toHaveURL(`/events/${AURORA}`)
+      await page.reload()
+      await expect(
+        page
+          .locator('main article')
+          .getByRole('heading', { name: 'Aurora After Dark', exact: true }),
+      ).toBeVisible()
+      await seats(page)
+      await seat(page).focus()
+      await page.keyboard.press('Enter')
+      await page
+        .getByRole('button', { name: 'Reserve 1 seat', exact: true })
+        .click()
+      await page
+        .getByRole('button', { name: 'Alice (demo)', exact: true })
+        .click()
+      await page.getByRole('button', { name: /^Pay £/ }).click()
+      await bookingId(page)
+      await page.screenshot({
+        path: `test-results/${name.toLowerCase()}-confirmation.png`,
+        fullPage: true,
+      })
+      expect(issues).toEqual([])
+    } finally {
+      await context.close()
+      await browser.close()
+    }
+  })
+}
+
+test('[transport] lost refund response can be checked again without another refund', async ({
+  page,
+  request,
+}) => {
+  await reserve(page)
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  const id = await bookingId(page)
+  await page
+    .getByLabel('Demo account', { exact: true })
+    .selectOption('organiser')
+  await page.goto('/organiser')
+  await page
+    .getByRole('button', { name: 'Remove reservation', exact: true })
+    .click()
+  let receipt = ''
+  await page.route(`**/organiser/bookings/${id}/refund`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    receipt = (await response.json()).id
+    await route.abort('failed')
+  })
+  const dialog = page.getByRole('dialog', {
+    name: 'Cancel and refund booking?',
+  })
+  await dialog
+    .getByRole('button', { name: 'Confirm refund', exact: true })
+    .click()
+  await expect(dialog.getByRole('alert')).toContainText('result is uncertain')
+  await page.unroute(`**/organiser/bookings/${id}/refund`)
+  await dialog
+    .getByRole('button', { name: 'Check refund', exact: true })
+    .click()
+  await expect(
+    page.getByRole('status').filter({ hasText: /Refund complete/ }),
+  ).toBeVisible()
+  const replay = await (
+    await request.post(`${API}/organiser/bookings/${id}/refund`, {
+      headers: { Authorization: `Bearer ${token('organiser')}` },
+    })
+  ).json()
+  expect(replay.id).toBe(receipt)
+  const status = await (
+    await request.get(`${API}/bookings/${id}`, {
+      headers: { Authorization: `Bearer ${token('alice')}` },
+    })
+  ).json()
+  expect(status.status).toBe('REFUNDED')
 })
 
 test('availability refreshes from the server while the seat map stays open', async ({

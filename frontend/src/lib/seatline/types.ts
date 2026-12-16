@@ -67,7 +67,8 @@ export type ApiHoldSeat = {
   priceMinor: number
 }
 
-export type HoldStatus = 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'CONFIRMED'
+export type HoldStatus =
+  'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'CONFIRMED' | 'REFUNDED'
 
 export type ApiHold = {
   id: string
@@ -88,6 +89,16 @@ export type ApiBooking = {
   currency: string
   totalMinor: number
   seats: ApiHoldSeat[]
+  status: 'CONFIRMED' | 'REFUNDED'
+  refundedAt: string | null
+}
+
+export type ApiRefund = {
+  id: string
+  bookingId: string
+  refundedAt: string
+  amountMinor: number
+  currency: string
 }
 
 export type CheckoutOutcome = 'SUCCESS' | 'DECLINE'

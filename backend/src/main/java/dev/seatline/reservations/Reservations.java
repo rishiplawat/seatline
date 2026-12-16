@@ -110,6 +110,8 @@ public class Reservations {
           Hold hold = hold(caller, id);
           if (hold.status().equals("CONFIRMED"))
             return Idempotency.Outcome.of(200, bookingForHold(caller, id));
+          if (hold.status().equals("REFUNDED"))
+            throw new ApiException(409, "BOOKING_REFUNDED", "This booking has been refunded");
           if (hold.status().equals("CANCELLED"))
             throw new ApiException(409, "HOLD_CANCELLED", "Cancelled holds cannot be confirmed");
           Instant now =
@@ -143,6 +145,8 @@ public class Reservations {
       jdbc.execute("SET LOCAL lock_timeout = '3s'");
       lockedOwnedHold(caller, id);
       Hold h = hold(caller, id);
+      if (h.status().equals("REFUNDED"))
+        throw new ApiException(409, "BOOKING_REFUNDED", "This booking has been refunded");
       if (h.status().equals("CONFIRMED"))
         throw new ApiException(409, "HOLD_CONFIRMED", "A confirmed hold cannot be cancelled");
       if (h.status().equals("EXPIRED"))
@@ -224,11 +228,16 @@ public class Reservations {
   }
 
   public Booking booking(String caller, UUID id) {
+    return readBooking(caller, id);
+  }
+
+  private Booking readBooking(String caller, UUID id) {
     var bookings =
         jdbc.query(
-            "select b.id,b.hold_id,b.confirmed_at,h.event_id,e.currency from booking b join"
-                + " seat_hold h on h.id=b.hold_id join event e on e.id=h.event_id where b.id=? and"
-                + " h.customer_id=?",
+            "select b.id,b.hold_id,b.confirmed_at,h.event_id,e.currency,f.refunded_at from booking"
+                + " b join seat_hold h on h.id=b.hold_id join event e on e.id=h.event_id left join"
+                + " booking_refund f on f.booking_id=b.id where b.id=?"
+                + (caller == null ? "" : " and h.customer_id=?"),
             (r, n) -> {
               UUID hold = r.getObject("hold_id", UUID.class);
               var seats = selected(hold);
@@ -239,12 +248,82 @@ public class Reservations {
                   r.getTimestamp("confirmed_at").toInstant(),
                   r.getString("currency"),
                   total(seats),
-                  seats);
+                  seats,
+                  r.getTimestamp("refunded_at") == null ? "CONFIRMED" : "REFUNDED",
+                  r.getTimestamp("refunded_at") == null
+                      ? null
+                      : r.getTimestamp("refunded_at").toInstant());
             },
-            id,
-            caller);
+            caller == null ? new Object[] {id} : new Object[] {id, caller});
     if (bookings.isEmpty()) throw ApiException.missing();
     return bookings.getFirst();
+  }
+
+  // Controller access is restricted to organisers. No customer identities are returned.
+  public BookingPage organiserBookings(int page, int size) {
+    bounds(page, size);
+    var ids =
+        jdbc.query(
+            "select id from booking order by confirmed_at desc,id limit ? offset ?",
+            (r, n) -> r.getObject(1, UUID.class),
+            size,
+            page * size);
+    long count = jdbc.queryForObject("select count(*) from booking", Long.class);
+    return new BookingPage(
+        ids.stream().map(id -> readBooking(null, id)).toList(), page, size, count);
+  }
+
+  public Refund refund(UUID bookingId) {
+    return tx.execute(transaction -> {
+      jdbc.execute("SET LOCAL lock_timeout = '3s'");
+      var bookings =
+          jdbc.query(
+              "select hold_id from booking where id=?",
+              (r, n) -> r.getObject(1, UUID.class),
+              bookingId);
+      if (bookings.isEmpty()) throw ApiException.missing();
+      UUID holdId = bookings.getFirst();
+      // Same order as confirmation/cancellation: sorted seat rows, then the hold.
+      var seats =
+          jdbc.query(
+              "select seat_id from hold_seat where hold_id=?",
+              (r, n) -> r.getObject(1, UUID.class),
+              holdId);
+      lockSeats(seats);
+      String status =
+          jdbc.queryForObject(
+              "select status from seat_hold where id=? for update", String.class, holdId);
+      var existing =
+          jdbc.query(
+              "select * from booking_refund where booking_id=?",
+              (r, n) ->
+                  new Refund(
+                      r.getObject("id", UUID.class),
+                      bookingId,
+                      r.getTimestamp("refunded_at").toInstant(),
+                      r.getLong("amount_minor"),
+                      r.getString("currency")),
+              bookingId);
+      if (!existing.isEmpty()) return existing.getFirst();
+      if (!"CONFIRMED".equals(status))
+        throw new ApiException(
+            409, "BOOKING_UNAVAILABLE", "Only confirmed bookings can be refunded");
+      Booking booking = readBooking(null, bookingId);
+      Refund refund =
+          new Refund(
+              UUID.randomUUID(), bookingId, time.now(), booking.totalMinor(), booking.currency());
+      jdbc.update(
+          "insert into booking_refund(id,booking_id,refunded_at,amount_minor,currency) values"
+              + " (?,?,?,?,?)",
+          refund.id(),
+          bookingId,
+          stamp(refund.refundedAt()),
+          refund.amountMinor(),
+          refund.currency());
+      jdbc.update("update seat_hold set status='REFUNDED' where id=?", holdId);
+      jdbc.update("delete from allocation where hold_id=?", holdId);
+      return refund;
+    });
   }
 
   private Booking bookingForHold(String caller, UUID hold) {

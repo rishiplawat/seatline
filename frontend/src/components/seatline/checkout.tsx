@@ -68,7 +68,7 @@ export function Checkout({
   const { data: existing, error: historyError } = useBookingByHold(
     account,
     id,
-    hold?.status === 'CONFIRMED' &&
+    (hold?.status === 'CONFIRMED' || hold?.status === 'REFUNDED') &&
       !unresolved &&
       !getKnownBooking(account.id, id),
   )
@@ -91,7 +91,10 @@ export function Checkout({
       navigate(`/bookings/${state.booking.id}`, { replace: true })
   }, [state.booking, navigate])
   useEffect(() => {
-    if (!unresolved && hold?.status === 'CONFIRMED') {
+    if (
+      !unresolved &&
+      (hold?.status === 'CONFIRMED' || hold?.status === 'REFUNDED')
+    ) {
       const bookingId = getKnownBooking(account.id, id) ?? existing?.id
       if (bookingId) navigate(`/bookings/${bookingId}`, { replace: true })
     }
@@ -237,7 +240,7 @@ export function Checkout({
           </AppLink>
         </>
       )
-    if (hold!.status === 'CONFIRMED')
+    if (hold!.status === 'CONFIRMED' || hold!.status === 'REFUNDED')
       return (
         <>
           <h2 className="font-display text-3xl font-bold">

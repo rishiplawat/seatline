@@ -14,6 +14,14 @@ allocation, represented by a primary-keyed allocation table. Expired allocations
 remain physically present until the next acquisition; they are never valid ownership.
 Historical hold seats remain for audit and replay. Confirmed allocations do not expire.
 
+Organiser refunds are full-booking operations. V3 adds a unique refund ledger entry
+per booking and a terminal REFUNDED hold state. A refund locks sorted inventory rows,
+then the hold, records the original price total/currency and database time, and removes
+only that hold's allocations in one transaction. Retrying returns the same refund;
+it never deletes a replacement customer's allocation. Original booking/price snapshots
+remain in history with REFUNDED status. Confirmation cannot revive a refunded hold.
+An old confirmation replay still describes its original result: GET current booking.
+
 ## Transactions and concurrency
 
 PostgreSQL READ COMMITTED transactions are the inventory arbiter. Every inventory
@@ -79,6 +87,8 @@ one winner, atomic overlap rollback, invalid input, expiry, confirm/cancel/expir
 races, simultaneous duplicates, conflicting fingerprints, replay, decline, access
 control, cache hits/fallback, readiness, and committed state after a new app context.
 Full `mvnw verify` must fail when Docker is absent; no H2 substitution or auto-skips.
+Refund tests deliberately overlap duplicate refunds and confirmation retries, then
+reallocate seats and prove old refund retries cannot release the replacement owner.
 Small pure unit tests can run without Docker. A PowerShell smoke script exercises the
 HTTP flow and persisted booking. CI executes the full suite on a free Linux runner.
 

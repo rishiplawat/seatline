@@ -32,7 +32,8 @@ and a 3-digit CVV (4 for Amex). A valid format with a mismatched network submits
 prefixes are 51-55 and 2221-2720; Visa starts 4, Amex 34/37. This is form validation,
 not issuer authorisation. **Card fields never leave component memory**: requests
 and saved intents contain only the existing outcome, hold ID and idempotency key.
-Quick-fill profiles Alice/Bob/Organiser/Guest use [public test cards](https://docs.stripe.com/testing#cards)
+Only the selected identity's profile and Guest are offered (Guest alone for anonymous
+form use). Profiles use [public test cards](https://docs.stripe.com/testing#cards)
 and future expiries; they do not switch identity or relax roles. On a definite
 decline, fields remain for correction; reload clears fields, and pending checkout
 recovery replays the saved outcome without requiring them again.
@@ -82,6 +83,8 @@ on public routes; anonymous catalogue requests should omit Authorization.
 | Confirmation: `GET /bookings/{id}` | Owning customer | 200 Booking |
 | My bookings: `GET /bookings` | Customer | 200 `{items: Booking[], page, size, total}` |
 | Organiser: `GET /organiser/summary` | Organiser only | 200 aggregate summary described below |
+| Manage bookings: `GET /organiser/bookings?page=0&size=10` | Organiser only | 200 paged Booking records, without customer identities |
+| Full refund: `POST /organiser/bookings/{id}/refund` | Organiser only | 200 Refund; naturally idempotent by booking ID, no body/key required |
 | Capabilities: `GET /meta` | Public | Application/version/API/contract/mode/capabilities; payments `simulated-only` |
 
 Browse → details → select locally → explicitly reserve → review active hold →
@@ -164,7 +167,8 @@ Example 200 Booking (also GET/history item shape):
 
 Hold/Booking seats contain only `id,section,row,label,priceMinor`, not coordinates
 or availability. Fetch Event using `eventId` for title/venue/start in confirmation
-and history; these are not embedded snapshots. Booking has no `status` field.
+and history; these are not embedded snapshots. Booking additionally has `status`
+(`CONFIRMED` or `REFUNDED`) and nullable `refundedAt` (UTC ISO timestamp).
 Hold seat prices are snapshots; use returned `totalMinor` for checkout. Money uses
 integer minor units plus explicit currency (5500 GBP = £55.00). Current amounts fit
 JavaScript safe integers; avoid floating-point total calculations. Timestamps are
@@ -180,7 +184,8 @@ UTC ISO-8601; format for the viewer and label the display timezone explicitly.
 | Selected / held by you | UI-only overlays from local selection or the current customer's known ACTIVE hold. Never infer ownership from HELD alone. |
 
 Hold statuses: `ACTIVE` is currently valid; `EXPIRED` is ACTIVE at/after its expiry;
-`CANCELLED` was released; `CONFIRMED` became a booking. Expired allocations may remain
+`CANCELLED` was released; `CONFIRMED` became a booking; `REFUNDED` was subsequently
+cancelled/refunded by the organiser. Expired allocations may remain
 physically stored but appear AVAILABLE. The database decides validity even if
 cleanup is delayed. Confirmation checks time after acquiring inventory locks:
 strictly before expiry can win; equality/later returns 410. Confirm/cancel races
@@ -251,7 +256,17 @@ Each retry/replayed error uses the current request ID. CORS exposes this header 
 | 405 / 406 / 415 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE`; fix API integration (JSON). |
 | 413 `REQUEST_TOO_LARGE` | JSON request limit is 16 KiB. |
 
-The organiser journey is switch account → read summary → inspect totals/refresh.
+The organiser journey is switch account → inspect totals/bookings → Remove reservation
+→ confirm full refund in an accessible dialog. Keep booking/Escape cancel the dialog
+without mutation; pending confirmation disables dismissal and duplicate submits.
+POST returns `{id,bookingId,refundedAt,amountMinor,currency}` with the same record on
+every repeat. A lost response is recovered by retrying the same booking-ID URL or
+refreshing its status. No external refund service is contacted. Original price totals
+are refunded in full, with no partial refunds/fees. Seats are released atomically;
+history remains accessible to its original customer with cancelled/refunded copy.
+Private booking/hold and seat-map caches are invalidated after a successful refund.
+Summary revenue is net of refunded bookings; refunded seats are available unless
+subsequently acquired by another customer. Only the server may authorise this action.
 `GET /organiser/summary` returns all events, counts and simulated revenue. Example
 excerpt consistent with the booking above (event rows deliberately use snake_case):
 
@@ -261,8 +276,8 @@ excerpt consistent with the booking above (event rows deliberately use snake_cas
 
 Derive available count as total minus booked minus held; keep revenue separated by
 currency. Cache status may be `DEGRADED`; NO_KNOWN_FAILURE is not an active health
-probe. There is no event/price editing, attendee list, customer lookup, booking
-management, refunds, exports or sales time series. The optional diagnostic hold GET
+probe. There is no event/price editing, attendee list, customer profile lookup,
+partial refunds, exports or sales time series. The optional diagnostic hold GET
 requires `demo,diagnostic` plus organiser role; it is engineering tooling, not a
 consumer/organiser product screen (see [operational contract](operational-contract-v1.md)).
 
@@ -295,7 +310,7 @@ and explicit Alice/Bob/Organiser account selection.
 | Checkout | Owned hold, authoritative countdown, seats and total; desktop summary beside the validated card form, mobile stacked summary/actions. Pay CTA and inline validation/decline errors; card fields stay in browser memory. |
 | Confirmation | Confirmed simulated booking reference, selected seats, total and event details; clear route to My bookings on either viewport. |
 | My bookings | Paginated owned bookings with event details; desktop list/cards, mobile single-column cards and accessible paging. |
-| Small organiser view | Read-only per-event total/held/booked/derived available counts and simulated revenue; desktop compact table, mobile event cards. No administration controls. |
+| Small organiser view | Per-event inventory/net revenue, paged bookings and a full-refund confirmation dialog; responsive cards. No event editing or customer records. |
 
 Include skeleton/loading states; empty search with reset filters, empty history
 with browse CTA, and no available seats. Design explicit atomic seat-conflict
