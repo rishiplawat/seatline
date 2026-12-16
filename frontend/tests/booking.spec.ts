@@ -1013,7 +1013,7 @@ test('card form validates inline, quick-fills every profile, and sends no card f
   ).toBeVisible()
   expect(posts).toEqual([])
   await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
-  await page.getByLabel('Card number', { exact: true }).fill('4242424242424241')
+  await page.getByLabel('Card number', { exact: true }).fill('42424242')
   await page.getByLabel('Expiry date', { exact: true }).fill('12/20')
   await page.getByLabel('Security code (CVV)', { exact: true }).fill('12')
   await page.getByRole('button', { name: /^Pay £/ }).click()
@@ -1295,6 +1295,75 @@ test('[transport] lost refund response can be checked again without another refu
     })
   ).json()
   expect(status.status).toBe('REFUNDED')
+})
+
+test('[transport] complete wrong card digits decline through the backend and recover the original reason after reload', async ({
+  page,
+  request,
+}) => {
+  const hold = await reserve(page)
+  await page.getByLabel('Card number', { exact: true }).fill('4242424242424241')
+  await page.getByLabel('Card number', { exact: true }).blur()
+  await expect(
+    page.getByText('Enter a valid card number.', { exact: true }),
+  ).toHaveCount(0)
+  const keys: string[] = []
+  await page.route('**/simulated-checkout', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    keys.push(route.request().headers()['idempotency-key'])
+    expect(route.request().postDataJSON()).toEqual({ outcome: 'DECLINE' })
+    const response = await route.fetch()
+    expect(response.status()).toBe(402)
+    await route.abort('failed')
+  })
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  await expect(
+    page.getByRole('button', { name: 'Check original checkout', exact: true }),
+  ).toBeEnabled({ timeout: 15_000 })
+  await page.unroute('**/simulated-checkout')
+  const result = page.waitForResponse(
+    (r) =>
+      r.url().includes('/simulated-checkout') &&
+      r.request().method() === 'POST',
+  )
+  await page.reload()
+  const replay = await result
+  expect(replay.status()).toBe(402)
+  expect(replay.request().headers()['idempotency-key']).toBe(keys[0])
+  expect(replay.headers()['idempotency-replayed']).toBe('true')
+  await expect(
+    page.getByRole('heading', { name: 'Payment declined', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText(/digits are incorrect/)).toBeVisible()
+  await expect(
+    page.getByText(`Request ID: ${replay.headers()['x-request-id']}`, {
+      exact: true,
+    }),
+  ).toBeVisible()
+  expect(
+    (
+      await (
+        await request.get(`${API}/holds/${hold}`, {
+          headers: { Authorization: `Bearer ${token('alice')}` },
+        })
+      ).json()
+    ).status,
+  ).toBe('ACTIVE')
+  expect(await count('booking')).toBe(0)
+  await page.getByRole('button', { name: 'Alice (demo)', exact: true }).click()
+  const success = page.waitForResponse(
+    (r) =>
+      r.url().includes('/simulated-checkout') &&
+      r.request().method() === 'POST',
+  )
+  await page.getByRole('button', { name: /^Pay £/ }).click()
+  const confirmed = await success
+  expect(confirmed.request().headers()['idempotency-key']).not.toBe(keys[0])
+  await bookingId(page)
+  expect(await count('booking')).toBe(1)
 })
 
 test('availability refreshes from the server while the seat map stays open', async ({

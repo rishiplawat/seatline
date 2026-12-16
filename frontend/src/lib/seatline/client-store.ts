@@ -1,5 +1,6 @@
 import { API_BASE } from './api'
 import type { ApiBooking, ApiHold, CheckoutOutcome } from './types'
+import type { PaymentDeclineReason } from './payment'
 // Separate atomic records prevent one tab's operation from overwriting another operation.
 export const STORAGE_KEY = `seatline.client.v2:${encodeURIComponent(API_BASE)}`
 export type ReserveIntent = { key: string; eventId: string; seatIds: string[] }
@@ -7,6 +8,7 @@ export type CheckoutIntent = {
   key: string
   holdId: string
   outcome: CheckoutOutcome
+  declineReason?: PaymentDeclineReason
 }
 export class StorageProblem extends Error {
   constructor() {
@@ -61,7 +63,9 @@ function isCheckout(v: unknown) {
     !!r &&
     validString(r.key) &&
     validString(r.holdId) &&
-    ['SUCCESS', 'DECLINE'].includes(r.outcome ?? '')
+    ['SUCCESS', 'DECLINE'].includes(r.outcome ?? '') &&
+    (r.declineReason === undefined ||
+      ['INVALID_CARD_NUMBER', 'NETWORK_MISMATCH'].includes(r.declineReason))
   )
 }
 export const newKey = () => crypto.randomUUID()

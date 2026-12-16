@@ -116,7 +116,9 @@ Browse as Guest; filter by search/category/city and open event details. Choose s
 (selection alone reserves nothing), select Alice, then explicitly reserve. On checkout,
 use **Alice (demo)** to fill the card form, then **Pay**. To try a decline, select
 Mastercard while keeping Alice's Visa number, then pay. Correct the network to Visa
-and retry while the hold is active. Inspect the
+and retry while the hold is active. Alternatively, change Alice's last card digit
+to `1` (`4242 4242 4242 4241`) and click Pay to see a wrong-digits decline with its
+reason and request ID. Empty/incomplete numbers still show an inline error. Inspect the
 confirmation and My bookings. The Organiser account shows totals and bookings; Remove reservation opens a confirmation dialog for a full refund and seat release.
 
 For contention, use a separate browser/private context as Bob, select the same free
@@ -132,12 +134,15 @@ Booking needs a modern browser with Web Locks and localStorage on localhost/HTTP
 unavailable/corrupt storage blocks new writes. Clearing storage removes client recovery
 references; confirmed bookings remain in server-side My bookings.
 
-The payment form validates name, card format/Luhn checksum, expiry and security code
+The payment form validates name, card length, expiry and security code
 (3 digits for Visa/Mastercard, 4 for American Express). Only the selected account and Guest quick-fill profiles
 use public test numbers with a generated future expiry. Choosing a card profile never
 changes the signed-in account or its permissions. Card fields exist only in component
 memory: no storage, logging or transmission; the API still receives only an outcome.
-Reloading clears the fields while preserving any pending operation's key/outcome.
+Full-length numbers with invalid checksums or mismatched networks submit DECLINE,
+then show the backend-confirmed declined state. A non-sensitive reason code is
+retained with pending intents so recovery can show the reason and current request ID.
+Reloading clears card fields while preserving the pending key/outcome/reason.
 
 Seat availability refreshes every 15 seconds while visible, and on focus/manual
 refresh. “Availability updated” is the last database snapshot time, not a ticking

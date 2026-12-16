@@ -5,6 +5,7 @@ import {
   matchesNetwork,
   formatCardNumber,
   EMPTY_CARD,
+  paymentDeclineReason,
 } from '../src/lib/seatline/payment'
 const now = new Date('2026-12-16T12:00:00Z')
 test('all four quick-fill profiles pass format, checksum, expiry and network checks even in later years', () => {
@@ -31,9 +32,15 @@ test('format errors are separate from a network mismatch and codes have the appr
     expiry: expect.any(String),
     cvv: expect.any(String),
   })
-  expect(
-    validateCard({ ...card, number: '4242 4242 4242 4241' }, now).number,
-  ).toBeTruthy()
+  const wrongDigits = { ...card, number: '4242 4242 4242 4241' }
+  expect(validateCard(wrongDigits, now).number).toBeUndefined()
+  expect(paymentDeclineReason(wrongDigits)).toBe('INVALID_CARD_NUMBER')
+  for (const number of ['', '4242', '424242424242424'])
+    expect(validateCard({ ...card, number }, now).number).toBeTruthy()
+  expect(paymentDeclineReason(card)).toBeNull()
+  expect(paymentDeclineReason({ ...card, network: 'MASTERCARD' })).toBe(
+    'NETWORK_MISMATCH',
+  )
   expect(validateCard({ ...card, cvv: '12' }, now).cvv).toBeTruthy()
   expect(validateCard({ ...card, cvv: '1234' }, now).cvv).toBeTruthy()
   expect(validateCard({ ...card, network: 'MASTERCARD' }, now)).toEqual({})

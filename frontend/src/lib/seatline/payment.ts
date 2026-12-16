@@ -9,6 +9,7 @@ export type CardFields = {
 }
 export type CardErrors = Partial<Record<keyof CardFields, string>>
 export type CardProfile = 'alice' | 'bob' | 'organiser' | 'guest'
+export type PaymentDeclineReason = 'INVALID_CARD_NUMBER' | 'NETWORK_MISMATCH'
 export const EMPTY_CARD: CardFields = {
   network: 'VISA',
   name: '',
@@ -63,8 +64,13 @@ export function validateCard(card: CardFields, now: Date): CardErrors {
   if (!card.name.trim()) errors.name = 'Enter the name on the card.'
   if (
     !/^[\d\s-]+$/.test(card.number) ||
-    !/^[1-9]\d{12,18}$/.test(number) ||
-    !validChecksum(number)
+    !(
+      card.network === 'VISA'
+        ? [13, 16, 19]
+        : card.network === 'AMEX'
+          ? [15]
+          : [16]
+    ).includes(number.length)
   )
     errors.number = 'Enter a valid card number.'
   const date = card.expiry.match(/^(0[1-9]|1[0-2])\s*\/\s*(\d{2}|\d{4})$/)
@@ -81,6 +87,13 @@ export function validateCard(card: CardFields, now: Date): CardErrors {
   if (!new RegExp(`^\\d{${length}}$`).test(card.cvv))
     errors.cvv = `Enter the ${length}-digit security code.`
   return errors
+}
+export function paymentDeclineReason(
+  card: CardFields,
+): PaymentDeclineReason | null {
+  if (!validChecksum(digits(card.number))) return 'INVALID_CARD_NUMBER'
+  if (!matchesNetwork(card)) return 'NETWORK_MISMATCH'
+  return null
 }
 // Public test numbers from https://docs.stripe.com/testing#cards. No Stripe integration.
 export function sampleCard(profile: CardProfile, now: Date): CardFields {

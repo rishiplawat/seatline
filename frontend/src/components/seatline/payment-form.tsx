@@ -5,6 +5,8 @@ import {
   digits,
   formatCardNumber,
   matchesNetwork,
+  paymentDeclineReason,
+  type PaymentDeclineReason,
   NETWORK_NAMES,
   sampleCard,
   validateCard,
@@ -20,9 +22,11 @@ import { useDemoAccount } from './demo-account-provider'
 type Props = {
   value: CardFields
   onChange: (value: CardFields) => void
-  onPay: (outcome: CheckoutOutcome) => void
+  onPay: (outcome: CheckoutOutcome, reason?: PaymentDeclineReason) => void
   disabled: boolean
   declined: boolean
+  declineReason: PaymentDeclineReason | null
+  requestId?: string
   totalMinor: number
   currency: string
 }
@@ -32,6 +36,8 @@ export function PaymentForm({
   onPay,
   disabled,
   declined,
+  declineReason,
+  requestId,
   totalMinor,
   currency,
 }: Props) {
@@ -48,7 +54,10 @@ export function PaymentForm({
     }))
   }
   const networkError =
-    declined && !matchesNetwork(value)
+    declined &&
+    declineReason === 'NETWORK_MISMATCH' &&
+    digits(value.number).length > 0 &&
+    !matchesNetwork(value)
       ? `This card doesn’t match ${NETWORK_NAMES[value.network]}. Choose the correct network or another card.`
       : undefined
   function field(
@@ -129,9 +138,34 @@ export function PaymentForm({
           )
           return
         }
-        onPay(matchesNetwork(value) ? 'SUCCESS' : 'DECLINE')
+        const reason = paymentDeclineReason(value)
+        onPay(reason ? 'DECLINE' : 'SUCCESS', reason ?? undefined)
       }}
     >
+      {declined && (
+        <section
+          role="alert"
+          className="rounded-xl border border-destructive/50 p-4"
+        >
+          <h3 className="font-display text-2xl font-bold">Payment declined</h3>
+          <p className="mt-2 text-sm text-destructive">
+            {declineReason === 'INVALID_CARD_NUMBER'
+              ? 'The card number’s digits are incorrect (checksum failed). Check the number and try again.'
+              : declineReason === 'NETWORK_MISMATCH'
+                ? 'The card number does not match the selected payment network.'
+                : 'The payment was declined. Check your details and try again.'}
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your seats stay held until the timer ends. Correct the details and
+            retry.
+          </p>
+          {requestId && (
+            <p className="mt-2 break-all text-xs text-muted-foreground">
+              Request ID: {requestId}
+            </p>
+          )}
+        </section>
+      )}
       <div className="flex flex-col gap-2">
         <label htmlFor="card-network" className="text-sm font-medium">
           Payment network
@@ -182,12 +216,6 @@ export function PaymentForm({
           4,
         )}
       </div>
-      {declined && (
-        <p role="alert" className="text-xs text-destructive">
-          Payment declined. Check your details and try again. Your seats stay
-          held until the timer ends.
-        </p>
-      )}
       <button
         type="submit"
         disabled={disabled}

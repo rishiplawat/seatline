@@ -1,5 +1,18 @@
 # Project handoff — 16 December 2026
 
+## Card-decline refinement
+
+Full-length numbers with incorrect checksum digits now reach the existing backend
+DECLINE flow instead of being blocked inline. Empty/incomplete numbers still show
+small field errors. The declined section reports the wrong-digits/network reason
+and backend request ID; the hold remains active for correction and a deliberate
+retry. A reason enum is retained with an uncertain intent so replay after reload
+preserves the explanation without storing/transmitting card fields. Backend Java,
+schema and the outcome-only payment API are unchanged.
+Native TypeScript/production build passed. Eight focused checks passed against the
+isolated real backend, including a lost 402 response, same-key replay after reload,
+correct reason/request ID, active hold and successful correction with a fresh key.
+
 ## First portfolio release review
 
 This revision adds organiser booking cancellation/full refunds and limits autofill

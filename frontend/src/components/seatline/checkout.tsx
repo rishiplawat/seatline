@@ -321,9 +321,13 @@ export function Checkout({
           onChange={setCard}
           disabled={releasing}
           declined={state.phase === 'declined'}
+          declineReason={state.declineReason}
+          requestId={state.error?.requestId}
           totalMinor={hold!.totalMinor}
           currency={hold!.currency}
-          onPay={(outcome) => startCheckout(account, id, outcome)}
+          onPay={(outcome, reason) =>
+            startCheckout(account, id, outcome, reason)
+          }
         />
         {state.phase === 'failed' && state.error && (
           <p role="alert">

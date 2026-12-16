@@ -26,12 +26,17 @@ checkout takes priority over apparent expiry. These are browser recovery aids;
 PostgreSQL still enforces all inventory and ownership guarantees.
 
 Current checkout uses a local card form instead of outcome buttons. It validates
-name, number length/Luhn checksum, expiry through the end of the stated UTC month,
-and a 3-digit CVV (4 for Amex). A valid format with a mismatched network submits
+name, number length, expiry through the end of the stated UTC month,
+and a 3-digit CVV (4 for Amex). Missing/incomplete numbers fail inline. A full-length
+number with an invalid Luhn checksum or mismatched network submits
 `DECLINE`; a matching Visa/Mastercard/Amex format submits `SUCCESS`. Mastercard
 prefixes are 51-55 and 2221-2720; Visa starts 4, Amex 34/37. This is form validation,
 not issuer authorisation. **Card fields never leave component memory**: requests
-and saved intents contain only the existing outcome, hold ID and idempotency key.
+contain only the existing outcome. Saved intents additionally contain hold ID,
+idempotency key and an optional reason enum (`INVALID_CARD_NUMBER` or
+`NETWORK_MISMATCH`), never card fields. After a backend 402 the declined section
+shows the reason and current request ID. Uncertain responses retain the same saved
+key/outcome/reason across reload; a deliberate corrected attempt uses a new key.
 Only the selected identity's profile and Guest are offered (Guest alone for anonymous
 form use). Profiles use [public test cards](https://docs.stripe.com/testing#cards)
 and future expiries; they do not switch identity or relax roles. On a definite
