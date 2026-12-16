@@ -4,7 +4,26 @@ Reviewed against the implementation on 16 December 2026: [DTOs](../backend/src/m
 [reservation logic](../backend/src/main/java/dev/seatline/reservations/Reservations.java),
 [organiser query](../backend/src/main/java/dev/seatline/operations/OperationsController.java)
 and [demo seed](../backend/src/main/resources/db/demo/V2__fictional_catalogue.sql).
-This is the single frontend contract/design handoff; no frontend is implemented yet.
+This is the single frontend contract/design handoff. The integrated React/TypeScript/
+Vite application is now implemented under `frontend/`; startup and verification are
+in [README](../README.md). The v0 brief below is retained as design context.
+
+Client routes: `/`, `/events/:id`, `/events/:id/seats`, `/holds/:id`,
+`/bookings/:id`, `/bookings`, `/organiser`. React Router anchors support fresh-load
+clicks, direct URLs, refresh, history, keyboard and new tabs. Artwork/category/city
+presentation data lives in `frontend/src/lib/seatline/presentation.ts`; provenance
+is in `frontend/ASSETS.md`. Fonts are self-hosted. No v0 mock operations are used.
+
+The typed client in `frontend/src/lib/seatline/api.ts` uses 12-second request bounds.
+`client-store.ts` persists independent v2 records by API URL/caller/operation; Web
+Locks coordinate tabs. `booking-flow.ts` coalesces submissions and retries original
+keys (three hold attempts / four checkout attempts), then offers explicit recovery.
+Receipt writes precede pending-key removal. Selecting an account revalidates `/me`
+and immediately hides private views; delayed responses cannot restore an old account.
+Confirmed bookings are displayed only after owned booking retrieval. At countdown
+zero the client stops new checkout and refreshes server hold/map state; unresolved
+checkout takes priority over apparent expiry. These are browser recovery aids;
+PostgreSQL still enforces all inventory and ownership guarantees.
 
 ## Integration and demo identity
 

@@ -31,6 +31,8 @@ and [springdoc compatibility matrix](https://springdoc.org/#what-is-the-compatib
 | HOLD_DURATION | PT5M; allowed PT10S..PT30M |
 | CATALOGUE_VERSION | 1, increment on all instances after catalogue changes |
 | FRONTEND_ORIGIN | http://localhost:5173, one exact CORS origin |
+| FRONTEND_PORT | 5173, optional frontend Compose profile host port on loopback |
+| VITE_API_BASE_URL | Browser-visible URL including `/api/v1`; Compose derives localhost + API_PORT unless overridden |
 
 `.env` is Compose interpolation only; native Spring does not automatically load it.
 `DATABASE_URL`/REDIS_HOST in Compose refer to service DNS names, independent of host
@@ -44,6 +46,26 @@ configuration error, never silently installs demo access. `diagnostic` alone doe
 not bypass this guard. Future public deployments need a separate authentication
 implementation, credentials, TLS, rate limits, and an explicit deployment config.
 Do not reuse this loopback demo Compose as a public deployment definition.
+
+## Local frontend runtime
+
+`docker compose --profile frontend up -d --build --wait --wait-timeout 120` adds
+`seatline-frontend:0.1.0`, builds with pinned Node 24.24.0 and the npm lockfile, checks
+TypeScript/production bundling, and serves Vite development on loopback port 5173.
+The image health check probes its HTTP root; API readiness is its startup dependency.
+No backend migrations or domain behavior changed for frontend integration. Set the
+backend's exact `FRONTEND_ORIGIN` when changing the website host/port, and use an API
+URL reachable by the browser rather than Docker service DNS. Vite public variables
+are not secret storage. The backend-only command/profile continues to work separately.
+
+Future static hosting must serve `frontend/dist/` with navigation fallback to
+`index.html` for client routes. Set `VITE_API_BASE_URL` at build time for that bundle;
+current Compose uses runtime Vite environment instead. No public deployment, reverse
+proxy or browser-only API simulation is included. The browser test contract uses
+`compose.e2e.yaml`: separate project/network, tmpfs `seatline_e2e` DB, no host database
+ports, 15-second holds and pinned Playwright Chromium. `E2E_API_URL` and
+`E2E_DATABASE_URL` are required, not inherited from the demo environment. Its cleanup
+`docker compose -f compose.e2e.yaml down --volumes` affects only the test project.
 
 ## Build, health, data
 

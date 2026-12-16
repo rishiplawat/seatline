@@ -1,8 +1,77 @@
-# Backend handoff — 15 December 2026
+# Project handoff — 16 December 2026
+
+## Frontend milestone
+
+The premium React/TypeScript/Vite client is implemented and connected to the real
+backend. Discovery filters/paging, event details, keyboard/touch seat selection,
+explicit 1–8-seat reservation, cancellation/expiry, simulated decline/success,
+confirmation, owned booking history and a read-only organiser summary are complete.
+The normal Compose application is running at http://localhost:5173; API readiness
+is UP at http://localhost:8080/actuator/health/readiness. Demo data was preserved.
+
+The interrupted v0 export was found at **`seatline-v0-export/` inside this checkout**,
+not the suggested sibling path. It contained home/detail styling and partial seat
+selection, but mock operations and no completed checkout/booking/organiser routes.
+The implementation adapts that styling/artwork to Vite and adds the missing journeys.
+All **64 original reference files remain byte-identical**, including asset records.
+No Next.js runtime or mock API/store is included in the integrated frontend.
+Source alone did not establish the original prototype navigation failure's cause;
+React Router anchors now pass the reported fresh-load interaction and history tests.
+
+| Frontend check actually run | Observed result |
+|---|---|
+| Windows MSI executables | Node 24.24.0 / npm 11.21.3 at `C:\Program Files\nodejs`; current agent PATH was stale, absolute paths worked |
+| Native `npm ci` | PASS; locked project-local dependencies, audit reported zero vulnerabilities |
+| Native formatting / strict TypeScript / production bundle | PASS: `npm run format:check`, `npm run build` |
+| Docker Node build / frontend image | PASS; same pinned Node release; Compose frontend health check healthy |
+| Playwright Chromium against real API/PostgreSQL/Redis | **19 passed, zero failures/skips**, one worker, no automatic test retries |
+| Live local HTTP checks | Website and direct event URL 200; four catalogue events; API readiness UP; CORS allows `http://localhost:5173` |
+| Both Compose configurations / Git exclusions / original export | PASS; disposable E2E DB separate from normal demo data; reference hashes unchanged |
+
+Browser checks include successful booking/retrieval/history, simultaneous Alice/Bob
+contexts with a request barrier (201/409 and one persisted allocation), eight-seat
+limit/no reservation on selection, duplicate submissions, decline followed by a new
+deliberate attempt, cancellation, real 15-second expiry and reload/resume. They also
+cover two-tab receipt recovery, delayed history and `/me` identity isolation,
+API-base storage namespaces, backend ownership/roles, first-click/direct/refresh/
+Back/Forward/keyboard/new-tab navigation, desktop/mobile layouts and seat controls.
+
+Tests labelled `[transport]` forward writes to the real backend then discard the
+responses, or block network delivery. These are simulated transport faults, not
+claims of a physical network outage. They assert saved keys precede POST, original
+key/body replay, explicit recovery after retries, one persisted booking, and no mock
+catalogue/booking fallback. Storage-failure coverage proves no POST is sent when
+durable intent persistence fails. Tests reset only the named `seatline_e2e` database.
+
+Initial runs exposed an expiry-refresh guard firing on the timer's initial zero;
+the timer now computes immediately from the current hold and reconciles at its real
+deadline. Imprecise test selectors and synchronisation were corrected before the
+successful final run. Desktop discovery/details, checkout/confirmation and mobile
+discovery/seats were captured; representative rendered screens were visually reviewed.
+
+Local evidence: ignored `.tools/frontend-e2e.log`, `frontend-native-install.log`,
+`frontend-native-build.log`, `frontend-container-build.log`, `frontend-compose-start.log`
+under `.tools/`, plus `frontend/playwright-report/` and `frontend/test-results/`.
+No backend Java/migration behavior changed, so the previously verified 32-test backend
+suite below was not rerun. Frontend CI is configured but has not run on GitHub.
+There was no push or deployment.
+
+Start/stop and both host-Node/Docker development paths are in [README](../README.md).
+The current [frontend handoff](frontend-handoff.md) remains the single API/UI contract.
+No environment blocker remains. Firefox/Safari, real-device/screen-reader audits and
+production deployment have not been verified. Current runtime is the local demo Vite
+server. Unknown artwork uses a studio placeholder; featured/filter options are
+explicit presentation data. There are no mock booking successes, real payment/ticket
+features, organiser editing controls or browser-only GitHub Pages mode. The next
+milestone can refine motion/accessibility and static deployment packaging, followed
+by the separately labelled browser demo and future engineering integrations.
+
+## Backend milestone — 15 December 2026 (previous verification)
 
 **The backend milestone and local Docker baseline are implemented and verified.**
-The API, PostgreSQL and Redis are running locally through Compose. No frontend,
-cloud infrastructure, GitHub publication or deployment is included.
+At that checkpoint the API, PostgreSQL and Redis ran locally through Compose;
+the frontend had not yet been implemented. No cloud infrastructure, GitHub publication
+or deployment was included.
 
 ## Implemented
 
@@ -94,7 +163,6 @@ real payments, retention limits, tracing and distributed failover remain outside
 scope. Guarantees assume one authoritative PostgreSQL database and writers following
 the documented locking protocol. The demo credentials are intentionally public.
 
-Next: establish premium frontend branding, typography, licensed event photography,
-discovery/navigation and accessible seat-map design, potentially in v0. Then build
-React/TypeScript/Vite against the frontend handoff. The separate GitHub Pages browser
-demo, diagnostics MCP workbench and preview platform remain future projects.
+The frontend work anticipated at that checkpoint is now completed above. The separate
+GitHub Pages browser demo, diagnostics MCP workbench and preview platform remain
+future projects.

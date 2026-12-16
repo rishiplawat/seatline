@@ -85,11 +85,15 @@ HTTP flow and persisted booking. CI executes the full suite on a free Linux runn
 ## Integration and limits
 
 REST `/api/v1`, OpenAPI, UTC ISO timestamps, explicit currency and integer amounts
-are the future React/TypeScript/Vite contract. Request IDs correlate structured logs;
+are the React/TypeScript/Vite integration contract. Request IDs correlate structured logs;
 there is no distributed tracing. Organiser-only read-only diagnostics exist only with
 `demo,diagnostic` profiles. See operational-contract-v1.md for future MCP/preview
-contracts. No MCP server, preview platform, cloud, Kubernetes, frontend, or browser
-demo is implemented. Guarantees assume all inventory writers use this locking protocol,
+contracts. The Vite client keeps public data separate from identity/API-scoped private
+caches and durable pending intents. Web Locks coordinate tabs; they supplement, not
+replace, database locking. A saved request survives reload and is replayed unchanged
+until resolved; booking confirmation requires a successful owned booking read.
+No MCP server, preview platform, cloud, Kubernetes or browser-only demo is implemented.
+Guarantees assume all inventory writers use this locking protocol,
 one authoritative PostgreSQL primary, and no external manual corruption. Database
 failover/durability depends on PostgreSQL configuration. Throughput benchmarks,
 production auth, rate limits, real payment recovery, and retention are future work.

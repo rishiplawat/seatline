@@ -1,8 +1,15 @@
 .tools/
 .env
+.env.*
+!.env.example
 backend/target/
 *.log
 .idea/
 .vscode/
 *.iml
 __pycache__/
+/seatline-v0-export/
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
