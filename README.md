@@ -3,36 +3,42 @@
 [![Backend verification](https://github.com/rishiplawat/seatline/actions/workflows/backend.yml/badge.svg)](https://github.com/rishiplawat/seatline/actions/workflows/backend.yml)
 [![Frontend verification](https://github.com/rishiplawat/seatline/actions/workflows/frontend.yml/badge.svg)](https://github.com/rishiplawat/seatline/actions/workflows/frontend.yml)
 
-A concurrent event-ticket booking simulator for a graduate engineering portfolio.
-Fictional seated events, temporary holds, deterministic simulated checkout, booking
-history and an organiser summary. **No real payments, tickets or customer records.**
-The React/TypeScript/Vite frontend connects to the real Spring Boot backend.
+Seatline is a full-stack event booking application with interactive seat selection,
+time-limited reservations, card-form validation, booking history and organiser refunds.
+A React/TypeScript frontend connects to a Spring Boot API; PostgreSQL transactions
+arbitrate competing requests for the same seats.
 
-The central demonstration: Alice and Bob compete for the same seat. PostgreSQL
-grants exactly one valid allocation. Multi-seat acquisition is atomic. Expiry,
-cancellation, durable retries, API restarts and multiple instances preserve ownership.
-Redis caches public catalogue content only; live inventory always uses PostgreSQL.
+Payments and refunds use simulated outcomes, identities are demo accounts, and there
+is no external payment provider or financial settlement.
 
-Java 21 · Spring Boot 4.2.0 · Maven Wrapper · PostgreSQL 18.6 · Flyway · Redis 8.4.10
-· React 19 · TypeScript · Vite 8 · Tailwind CSS 4 · Playwright
-· JUnit/Testcontainers · OpenAPI · JSON logs/request IDs · GitHub Actions.
-Dependency versions and container digests are pinned; there are no paid services.
+## Implemented features
+
+- Searchable event catalogue with category/city filters and bounded pagination.
+- Responsive, keyboard-operable seat maps and explicit reservations for 1-8 seats.
+- Atomic multi-seat holds, server-authoritative expiry and customer cancellation.
+- Durable idempotency and recovery after lost reservation or checkout responses.
+- Card length, expiry and security-code checks, account-specific quick-fill, and
+  backend-confirmed declines for complete numbers with incorrect digits or networks.
+- Owned booking history and organiser cancellation/full refunds with recorded outcomes
+  and atomic seat release.
+- Redis catalogue caching with PostgreSQL fallback, structured errors/request IDs,
+  health probes, OpenAPI and container-backed automated verification.
+
+**Stack:** Java 21, Spring Boot 4.2, Spring JDBC/Security, PostgreSQL 18.6, Flyway,
+Redis 8.4, React 19, TypeScript, Vite 8, SWR, Tailwind CSS 4, JUnit/Testcontainers
+and Playwright. Exact dependencies, image references and checksums are recorded in
+the build manifests, npm lockfile and Docker definitions.
 
 ![Seatline discovery screen, captured against the real API](docs/images/discovery.png)
 
-## Quick start (fresh checkout)
+## Run locally
 
-Install/start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
-using Linux containers and its documented WSL 2 prerequisites. No Kubernetes is needed.
-Open a new PowerShell window and check that THIS terminal reaches the engine:
+Install Git and Docker with Compose; Docker Desktop must use Linux containers.
+Confirm this terminal can reach the engine with `docker info`. The first build
+requires internet access for images and dependencies; host Java/Node installations
+are not required.
 
-```powershell
-docker version
-docker compose version
-docker info
-```
-
-Clone the repository, then run from its root (PowerShell):
+PowerShell, from a fresh checkout:
 
 ```powershell
 git clone https://github.com/rishiplawat/seatline.git
@@ -41,167 +47,119 @@ Copy-Item .env.example .env
 docker compose --profile frontend up -d --build --wait --wait-timeout 120
 ```
 
-This path needs Git and Docker Desktop with Linux containers and reachable Compose.
-No host JDK, Node.js, ignored tools or v0 export is needed. If dependency ports are
-occupied, set POSTGRES_PORT=15432 and REDIS_PORT=16379 in `.env`.
+On Linux/macOS use the same commands, replacing `Copy-Item` with `cp`.
 
-**Website: http://localhost:5173** · API: http://localhost:8080/api/v1/events · Swagger UI: http://localhost:8080/docs
-· OpenAPI: http://localhost:8080/api/openapi. The demo API and dependencies bind to
-loopback through Compose. `.env.example` contains only public fictional demo values.
+- Website: http://localhost:5173
+- API catalogue: http://localhost:8080/api/v1/events
+- Swagger UI: http://localhost:8080/docs
+- OpenAPI JSON: http://localhost:8080/api/openapi
+
+Host ports bind to loopback. If dependency ports are occupied, set
+`POSTGRES_PORT=15432` and `REDIS_PORT=16379` in `.env`. `API_PORT` and
+`FRONTEND_PORT` are configurable too. When changing the website origin, also update
+`FRONTEND_ORIGIN`; the browser-visible API URL must include `/api/v1`.
+See the [operational contract](docs/operational-contract-v1.md) for configuration.
 
 ```powershell
 docker compose logs --tail 100 api
-docker compose --profile frontend stop # keep containers and demo data
-docker compose --profile frontend down # remove project containers/network, keep database data
-docker compose restart api   # committed holds, bookings and idempotency survive
+docker compose --profile frontend stop # retain containers and database data
+docker compose --profile frontend down # remove containers/network, retain database data
 ```
 
-**Destructive project reset: the next command deletes this project's demo database,
-including all fictional bookings and holds.** It does not prune unrelated Docker resources.
+**Reset deletes this project's database, including all holds, bookings and refunds:**
+`docker compose --profile frontend down --volumes`. Start again using the command
+above. No Docker prune commands are needed.
 
-```powershell
-docker compose --profile frontend down --volumes
-docker compose --profile frontend up -d --build --wait --wait-timeout 120
-```
+## Try the booking flow
 
-Linux/macOS: use the same Compose commands, `cp .env.example .env`, and run Maven as
-`cd backend` then `./mvnw -B verify` (first `chmod +x mvnw` if needed). Use PowerShell
-7 (`pwsh -File scripts/smoke.ps1`) for the same smoke script, or the OpenAPI UI.
+Browse as Guest, open an event and select seats. Selection alone creates no hold.
+Choose Alice, reserve explicitly, use Alice's quick-fill card and click Pay. The
+confirmation and My bookings read the saved booking from the API.
 
-## Build and test
+For a decline, change the final digit to use `4242 4242 4242 4241`, then pay. The
+result shows its reason and request ID; correct the number and retry before expiry.
+Empty/incomplete numbers produce inline errors. Autofill offers only the current
+account and Guest, without changing authentication.
 
-The Docker command above needs no host Node.js or JDK. It builds/checks the frontend
-and runs Vite's development server on loopback; this is local demo configuration.
-For frontend development on the host, install **Node.js 24 LTS with npm** from
-[the official installer](https://nodejs.org/en/download), open a new terminal, and run:
+For contention, use separate browser/private contexts as Alice and Bob, select the
+same free seat in each, then reserve. One succeeds; the other gets a conflict and
+can refresh/reselect. Two tabs in one context share account selection. Reloading an
+active checkout preserves its expiry; uncertain writes recover using the original
+saved key rather than creating another purchase.
 
-```powershell
-docker compose up -d --wait --wait-timeout 120 # API/database/cache only
-cd frontend
-npm ci
-# Optional: Copy-Item .env.example .env.local
-npm run dev
-```
+Switch to Organiser, open Remove reservation on a booking and confirm its full refund.
+The seats become available and the customer retains a refunded booking in history.
 
-Stop the Compose frontend first if using host Vite: `docker compose --profile frontend stop frontend`.
-Host Vite reads `frontend/.env.local`; Docker uses root `.env`/Compose settings.
-`VITE_API_BASE_URL` is the browser-visible URL including `/api/v1`, never a Docker-only
-hostname. Default: `http://localhost:8080/api/v1`. When changing `FRONTEND_PORT`, also
-set `FRONTEND_ORIGIN=http://localhost:<port>` in root `.env`. Native Vite uses port 5173;
-pass `npm run dev -- --port <port>` for another port. Restart Vite after env changes.
-Public Vite environment variables must never contain secrets.
-Rebuild the Compose frontend after source changes; use host Vite for live editing.
+## Engineering choices
 
-```powershell
-cd frontend
-npm run format:check
-npm run build # strict TypeScript check and production bundle
-cd ..
-# Disposable, isolated database; Docker required, no host Node/browser install:
-docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from browser
-docker compose -f compose.e2e.yaml down --volumes
-```
+PostgreSQL is the inventory authority. Mutations lock affected seat rows in a stable
+order, check validity using database time after lock acquisition, and commit all
+requested allocations together. A primary key prevents two current allocation rows
+for one seat. Confirmation and cancellation follow the same inventory locking protocol.
 
-Browser tests use Chromium, real API/PostgreSQL/Redis, and an isolated `seatline_e2e`
-database with 30-second holds. They reset only that database, after checking its name;
-they never use the demo database volume. Tests labelled `[transport]` deliberately
-lose real responses or block network delivery, with no fabricated booking successes.
-Reports/screenshots/traces are in ignored `frontend/playwright-report/` and
-`frontend/test-results/`. The separate frontend CI workflow runs format/build and
-the same browser suite; missing backing services fail the job. Nothing deploys.
+Caller/operation-scoped idempotency records store request fingerprints and HTTP
+outcomes in the same transaction as the mutation. Replays describe the original
+outcome, so the client retrieves current hold/booking state before presenting it.
+Browser intents are persisted before POST, scoped to account/API URL, and coordinated
+across tabs with Web Locks. Card fields remain in component memory; only the outcome
+is sent. Refunds are naturally idempotent by booking ID and retain a unique ledger record.
 
-## Try the website
+Redis caches event content and catalogue pages for 60 seconds. Live seat maps,
+reservations and bookings use PostgreSQL; Redis failure falls back to it. Event
+artwork is resolved through a frontend manifest with [asset/licence records](frontend/ASSETS.md).
+The [Technical guide](docs/project-guide.md) explains the implementation, trade-offs,
+failure cases, evidence and interview questions in detail.
 
-Browse as Guest; filter by search/category/city and open event details. Choose seats
-(selection alone reserves nothing), select Alice, then explicitly reserve. On checkout,
-use **Alice (demo)** to fill the card form, then **Pay**. To try a decline, select
-Mastercard while keeping Alice's Visa number, then pay. Correct the network to Visa
-and retry while the hold is active. Alternatively, change Alice's last card digit
-to `1` (`4242 4242 4242 4241`) and click Pay to see a wrong-digits decline with its
-reason and request ID. Empty/incomplete numbers still show an inline error. Inspect the
-confirmation and My bookings. The Organiser account shows totals and bookings; Remove reservation opens a confirmation dialog for a full refund and seat release.
+## Verification
 
-For contention, use a separate browser/private context as Bob, select the same free
-seat in both contexts, then reserve as Alice followed by Bob. Bob sees a conflict;
-refreshing shows the new availability. Two tabs in the same browser share the demo
-account; use separate contexts for different customers. Reloading checkout preserves
-the hold and countdown. Leave it until expiry or cancel to release seats.
-
-Pending write keys/bodies are saved before sending and isolated by account and API
-URL. After a connection failure use **Check original reservation/checkout**; do not
-clear this site's storage while a result is uncertain. Recovery reuses the saved key.
-Booking needs a modern browser with Web Locks and localStorage on localhost/HTTPS;
-unavailable/corrupt storage blocks new writes. Clearing storage removes client recovery
-references; confirmed bookings remain in server-side My bookings.
-
-The payment form validates name, card length, expiry and security code
-(3 digits for Visa/Mastercard, 4 for American Express). Only the selected account and Guest quick-fill profiles
-use public test numbers with a generated future expiry. Choosing a card profile never
-changes the signed-in account or its permissions. Card fields exist only in component
-memory: no storage, logging or transmission; the API still receives only an outcome.
-Full-length numbers with invalid checksums or mismatched networks submit DECLINE,
-then show the backend-confirmed declined state. A non-sensitive reason code is
-retained with pending intents so recovery can show the reason and current request ID.
-Reloading clears card fields while preserving the pending key/outcome/reason.
-
-Seat availability refreshes every 15 seconds while visible, and on focus/manual
-refresh. “Availability updated” is the last database snapshot time, not a ticking
-wall clock. Event start dates are fixed catalogue dates, currently in 2027; they do
-not move automatically. A future rolling catalogue should create new occurrences
-instead of changing events already referenced by bookings.
-
-## Backend verification
-
-Host builds need a maintained [Temurin JDK 21](https://adoptium.net/temurin/releases/?version=21).
-Install/unzip it and set JAVA_HOME for the terminal; Maven itself is downloaded by
-the committed wrapper. Docker must be running for full integration verification:
+Backend checks require JDK 21 and reachable Docker. From the repository root:
 
 ```powershell
 cd backend
 .\mvnw.cmd -B verify
 ```
 
-CI runs this full command with real PostgreSQL and Redis containers, then validates
-Compose, builds/starts the runtime image, and runs the HTTP smoke script. Missing Docker makes integration verification
-FAIL, never silently skip. Nothing publishes images or deploys. See the workflow badges and release evidence for actual CI results.
+Use `./mvnw -B verify` on Linux/macOS. The Maven Wrapper downloads its pinned Maven
+distribution and verifies its checksum. `verify` runs unit tests and real
+PostgreSQL/Redis integration tests; missing Docker fails rather than silently skipping them.
 
-For unit tests only: `backend\mvnw.cmd -f backend/pom.xml test`. This is not full
-verification. Tests deliberately overlap using barriers and PostgreSQL lock blockers,
-with separate connections, and assert persisted allocations/bookings. Time is
-controlled in test source; there is no production clock-changing endpoint.
-
-## API smoke check (optional)
-
-Use Swagger UI at http://localhost:8080/docs, or run the low-dependency script:
+Frontend checks require Node.js 24 and npm. From the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\smoke.ps1
+cd frontend
+npm ci
+npm run format:check
+npm run build
 ```
 
-Each successful smoke run books one fictional seat. The script demonstrates Alice
-winning a hold, Bob receiving a conflict, confirmation replay and owned history.
-Backend CI runs it only against its own disposable database. Tokens are intentionally
-public: `demo-alice-token`, `demo-bob-token`, `demo-organiser-token`. The API accepts
-them only under the explicit demo profile; they are not production credentials.
+From the repository root, run browser checks without host Node/browser installation:
 
-## Design and handoff
+```powershell
+docker compose -f compose.e2e.yaml up --build --abort-on-container-exit --exit-code-from browser
+docker compose -f compose.e2e.yaml down --volumes
+```
 
-- [Architecture and acceptance plan](docs/architecture.md): lifecycle, lock order,
-  expiry races, durable idempotency, guarantees and their limits.
-- [Frontend handoff](docs/frontend-handoff.md): endpoints, schemas, tokens, status/error
-  codes, seat states, minor-unit money, UTC timestamps and retry semantics.
-- [Operational contract v1](docs/operational-contract-v1.md): runtime configuration,
-  migrations/seeding, health, cache invalidation, future MCP/preview contracts and
-  reproducible failure scenarios.
-- [Verification status](docs/status.md): evidence, blockers and next milestone.
+This uses a separate `seatline_e2e` database with 30-second holds and resets only that
+database. Tests cover competing customers, refunds, expiry, identity isolation and
+lost responses against real backend commits. Chromium carries the main coverage;
+Firefox/WebKit have representative booking smoke checks. The two GitHub Actions
+workflows build/test from fresh checkouts and do not deploy. Revision-specific
+[verification evidence](docs/project-guide.md#13-testing-and-evidence) distinguishes
+these checks from performance or production-scale claims.
 
-The original v0 export remains untouched as ignored local reference material at
-`seatline-v0-export/` (this checkout's actual location). Its mock API/store are not
-part of the running app. Asset provenance is retained in [frontend/ASSETS.md](frontend/ASSETS.md).
-There are no mock booking fallbacks, real payments, ticket delivery or event editing controls. The featured event/filter options and artwork manifest are explicit
-presentation configuration, separate from backend data. A generic studio image is
-the fallback for unknown artwork keys.
+The optional PowerShell [HTTP smoke script](scripts/smoke.ps1) books one seat on the
+API it targets; use it deliberately. Native development, ports and troubleshooting
+are described in the guide and operational contract.
 
-The separate GitHub Pages browser demo, MCP workbench, preview platform, Kubernetes
-and cloud infrastructure remain future work. Public deployment needs production
-authentication and static-host routing/configuration; this demo is not deployed.
+## Documentation and scope
+
+- [Technical guide](docs/project-guide.md): implementation walkthrough, source map, failure analysis and operational reference.
+- [Architecture](docs/architecture.md): lifecycle, transactions and guarantees.
+- [Frontend/API handoff](docs/frontend-handoff.md): routes, schemas and recovery semantics.
+- [Operational contract](docs/operational-contract-v1.md): configuration, migrations, health and diagnostic interfaces.
+- [Development/verification record](docs/status.md): historical checks and environment fixes.
+
+Compose runs a local Vite development server connected to the real API; it does not
+serve the production static bundle or constitute a public deployment. Events use
+fixed 2027 dates. Refunds cover whole bookings only. Event editing, real identity/payment
+integrations, throughput benchmarks and public hosting are outside the implemented scope.
