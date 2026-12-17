@@ -10,10 +10,12 @@
     "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
+    "build:browser-demo": "npm run typecheck && vite build --mode browser-demo",
+    "test:browser-demo": "playwright test --config playwright.browser-demo.config.ts",
     "preview": "vite preview --host 0.0.0.0 --port 5173 --strictPort",
     "test:e2e": "playwright test",
-    "format": "prettier --write src tests *.ts *.json",
-    "format:check": "prettier --check src tests *.ts *.json"
+    "format": "prettier --write src tests browser-demo-tests *.ts *.json",
+    "format:check": "prettier --check src tests browser-demo-tests *.ts *.json"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.2",

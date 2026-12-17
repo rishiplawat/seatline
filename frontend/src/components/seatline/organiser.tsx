@@ -4,6 +4,7 @@ import type { DemoAccount } from '@/lib/seatline/types'
 import { Loading, Problem } from './status-panel'
 import { buttonStyles } from './button-styles'
 import { OrganiserBookings } from './organiser-bookings'
+import { BROWSER_DEMO } from '@/lib/seatline/runtime'
 export function Organiser({ account }: { account: DemoAccount }) {
   const { data, error, mutate, isValidating } = useOrganiserSummary(account)
   if (error)
@@ -69,10 +70,16 @@ export function Organiser({ account }: { account: DemoAccount }) {
         onRefund={() => void mutate().catch(() => undefined)}
       />
       <p role="status" className="mt-8 text-sm text-muted-foreground">
-        Optional catalogue cache:{' '}
-        {data.catalogueCache.status === 'DEGRADED'
-          ? 'Degraded - catalogue reads fall back to PostgreSQL.'
-          : 'No known failure.'}{' '}
+        {BROWSER_DEMO ? 'Catalogue: ' : 'Optional catalogue cache: '}
+        {BROWSER_DEMO ? (
+          'Local.'
+        ) : (
+          <>
+            {data.catalogueCache.status === 'DEGRADED'
+              ? 'Degraded - catalogue reads fall back to PostgreSQL.'
+              : 'No known failure.'}
+          </>
+        )}{' '}
         No event editing or customer management is available.
       </p>
     </section>

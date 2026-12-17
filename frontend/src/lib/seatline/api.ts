@@ -12,10 +12,13 @@ import type {
   DemoAccount,
   EventQuery,
 } from './types'
+import { BROWSER_DEMO } from './runtime'
 
-export const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
-).replace(/\/$/, '')
+export const API_BASE = BROWSER_DEMO
+  ? `browser-local:v1:${location.origin}${import.meta.env.BASE_URL}`
+  : (
+      import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
+    ).replace(/\/$/, '')
 const timeoutMs = 12_000
 
 export class ApiError extends Error {
@@ -61,15 +64,27 @@ async function request<T>(
       headers.Authorization = `Bearer ${options.account.token}`
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     if (options.key) headers['Idempotency-Key'] = options.key
-    const response = await fetch(`${API_BASE}${path}`, {
-      method: options.method || 'GET',
-      headers,
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: controller.signal,
-      cache: 'no-store',
-      credentials: 'omit',
-    })
+    // Keep this build-time expression here so Rollup removes the unused transport.
+    const response =
+      import.meta.env.MODE === 'browser-demo'
+        ? await (
+            await import('./browser-demo/api')
+          ).browserRequest(path, {
+            ...options,
+            signal: controller.signal,
+            requestId,
+          })
+        : await fetch(`${API_BASE}${path}`, {
+            method: options.method || 'GET',
+            headers,
+            body:
+              options.body === undefined
+                ? undefined
+                : JSON.stringify(options.body),
+            signal: controller.signal,
+            cache: 'no-store',
+            credentials: 'omit',
+          })
     const correlation = response.headers.get('X-Request-ID') || requestId
     let data: unknown
     try {

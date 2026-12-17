@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/seatline/api'
 import { buttonStyles } from './button-styles'
+import { BROWSER_DEMO } from '@/lib/seatline/runtime'
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 md:px-8" role="status">
@@ -27,7 +28,9 @@ export function Problem({
         {title ??
           (notFound
             ? 'We couldn’t find that resource'
-            : 'We couldn’t reach the backend')}
+            : BROWSER_DEMO
+              ? 'Browser storage is unavailable'
+              : 'We couldn’t reach the backend')}
       </h1>
       <p className="text-muted-foreground">
         {notFound

@@ -49,6 +49,60 @@ Do not reuse this loopback demo Compose as a public deployment definition.
 
 ## Local frontend runtime
 
+The default `npm run dev`, `npm run build` and Compose frontend remain connected
+to Spring Boot with BrowserRouter and base `/`. API failure never selects local data.
+
+### Explicit browser-demo build
+
+From `frontend/`, with Node 24/npm:
+
+```powershell
+npm ci
+npm run build:browser-demo
+npm run preview -- --mode browser-demo --host 127.0.0.1 --port 4173
+```
+
+Open `http://127.0.0.1:4173/seatline/`. This build uses Vite mode `browser-demo`,
+base `/seatline/`, hash routes such as `/seatline/#/events/<id>`, and the same UI
+with an API-shaped IndexedDB adapter. It makes no backend calls; the single banner
+identifies bookings as browser-local. Assets/fonts are served from the same base.
+The default build excludes this adapter. Do not substitute the browser demo for
+PostgreSQL integration tests or shared inventory guarantees.
+
+IndexedDB `seatline-browser-demo-v1:/seatline/`, store `state`, contains local holds,
+bookings, refund records and original keyed outcomes in one transactional snapshot.
+Transactions serialize competing operations in tabs sharing that origin/profile;
+idempotency uses caller/operation/key and canonical input, with historical response
+snapshots and fresh request IDs. Existing localStorage pending-intent/recovery logic
+is retained under a separate `browser-local:v1:<origin>/seatline/` API namespace.
+Only outcome/reason enums are retained, never entered card fields. Card validation,
+declines, whole-booking refunds, ownership/role presentation and five-minute expiry
+follow the API shapes. The adapter uses device time, not an independent trusted clock.
+
+Separate visitors, devices, browser profiles and private contexts **do not share
+authoritative inventory**. Users control all local state and identities; this is
+neither server authentication nor a concurrency demonstration between visitors.
+Storage eviction/clearing or private-session closure can lose local history and
+pending references. No data is synchronized to Spring Boot or a payment provider.
+Reset only this demonstration by deleting its named IndexedDB database and its
+`browser-local` localStorage entries in browser developer tools; this deletes its
+local holds/history. Do not clear normal backend-mode recovery entries by mistake.
+
+`npm run test:browser-demo` builds production output and tests it at `/seatline/`.
+Install the matching test browser with `npx playwright install chromium`; on Linux
+CI the workflow uses `--with-deps`. Windows may use an installed Edge browser with
+`$env:SEATLINE_BROWSER_CHANNEL='msedge'`. These isolated browser tests require no
+Docker/database and deliberately reject backend/external requests. Expiry tests
+advance Playwright's browser clock; they do not change system time.
+
+[pages.yml](../.github/workflows/pages.yml) verifies the default build plus standalone
+journeys, uploads only `frontend/dist` and deploys using GitHub Pages actions on
+main. Pull requests verify without publishing. Pages must use **Settings > Pages >
+Build and deployment > Source: GitHub Actions**. Existing backend/frontend workflows
+continue to verify real services independently. No backend or database is deployed.
+
+### Backend-connected container
+
 `docker compose --profile frontend up -d --build --wait --wait-timeout 120` adds
 `seatline-frontend:0.1.0`, builds with pinned Node 24.24.0 and the npm lockfile, checks
 TypeScript/production bundling, and serves Vite development on loopback port 5173.

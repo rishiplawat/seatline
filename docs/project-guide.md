@@ -6,6 +6,12 @@ before this documentation update. Source links point into this repository; histo
 commits and CI runs are identified where they establish development/evidence claims.
 Application code is authoritative when older notes describe an earlier milestone.
 
+The later, explicitly selected browser-demo build reuses the UI with a local
+IndexedDB implementation and hash routing. This guide's PostgreSQL guarantees and
+backend evidence apply to the default backend-connected mode, not to independent
+visitors of that static demo. See the [operational contract](operational-contract-v1.md#explicit-browser-demo-build)
+for its build, persistence, deployment and limitations.
+
 ## Contents
 
 1. [Rapid recap](#1-rapid-recap)

@@ -2,6 +2,7 @@ import React, { Component, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BrowserRouter,
+  HashRouter,
   Routes,
   Route,
   useLocation,
@@ -22,6 +23,9 @@ import { Organiser } from './components/seatline/organiser'
 import { Problem } from './components/seatline/status-panel'
 import { AppLink } from './components/seatline/app-link'
 import './styles.css'
+import { BROWSER_DEMO } from './lib/seatline/runtime'
+
+const Router = BROWSER_DEMO ? HashRouter : BrowserRouter
 
 class ErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -81,20 +85,29 @@ function BookingRoute() {
     </AccountGate>
   )
 }
+function SkipLink() {
+  const { pathname, search } = useLocation()
+  return (
+    <AppLink
+      href={`${pathname}${search}#main`}
+      onClick={() =>
+        requestAnimationFrame(() => document.getElementById('main')?.focus())
+      }
+      className="sr-only focus:not-sr-only focus:fixed focus:top-0 focus:z-50 focus:bg-lime focus:p-3"
+    >
+      Skip to content
+    </AppLink>
+  )
+}
 function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <SWRConfig value={{ shouldRetryOnError: false, dedupingInterval: 500 }}>
         <DemoAccountProvider>
           <div className="flex min-h-dvh flex-col">
-            <a
-              href="#main"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-0 focus:z-50 focus:bg-lime focus:p-3"
-            >
-              Skip to content
-            </a>
+            <SkipLink />
             <SiteHeader />
-            <main id="main" className="flex-1">
+            <main id="main" tabIndex={-1} className="flex-1">
               <ErrorBoundary>
                 <Scroll />
                 <Routes>
@@ -153,7 +166,7 @@ function App() {
           </div>
         </DemoAccountProvider>
       </SWRConfig>
-    </BrowserRouter>
+    </Router>
   )
 }
 createRoot(document.getElementById('root')!).render(

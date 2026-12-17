@@ -12,7 +12,7 @@ export type Artwork = {
 }
 
 const FALLBACK_ARTWORK: Artwork = {
-  src: '/artwork/contention-lab.png',
+  src: `${import.meta.env.BASE_URL}artwork/contention-lab.png`,
   alt: 'An empty studio stage under a single spotlight.',
   credit: 'Original image generated for Seatline (placeholder)',
   focus: '50% 50%',
@@ -20,19 +20,19 @@ const FALLBACK_ARTWORK: Artwork = {
 
 export const ARTWORK: Record<string, Artwork> = {
   'aurora-after-dark': {
-    src: '/artwork/aurora-after-dark.png',
+    src: `${import.meta.env.BASE_URL}artwork/aurora-after-dark.png`,
     alt: 'Musicians on a low stage inside a glasshouse, with green and teal light projected across the glass roof.',
     credit: 'Original image generated for Seatline',
     focus: '50% 40%',
   },
   'orbit-chamber': {
-    src: '/artwork/orbit-chamber.png',
+    src: `${import.meta.env.BASE_URL}artwork/orbit-chamber.png`,
     alt: 'A string quartet performing under warm spotlights in a timber-panelled concert hall.',
     credit: 'Original image generated for Seatline',
     focus: '50% 45%',
   },
   'last-lantern': {
-    src: '/artwork/last-lantern.png',
+    src: `${import.meta.env.BASE_URL}artwork/last-lantern.png`,
     alt: 'A lone performer holding a glowing paper lantern on a dark theatre stage.',
     credit: 'Original image generated for Seatline',
     focus: '50% 40%',
