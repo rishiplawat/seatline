@@ -75,7 +75,7 @@ ownership and deliberately lost responses.
 | Durable replay and request recovery                                       | Depends on committed database data and retained browser references; not a distributed exactly-once delivery protocol. |
 | Server roles/ownership                                                    | Fixed public demo bearer tokens, not production login.                                                                |
 | Validated card form and declines                                          | Local classification feeds an outcome-only API, not card authorisation.                                               |
-| Docker/CI and real-service tests                                          | No measured throughput, production-scale claim or live hosted service.                                                |
+| Docker/CI and real-service tests                                          | No measured throughput, production-scale claim or public backend service.                                             |
 
 ### Ten-minute reading route
 
@@ -959,6 +959,13 @@ also exercises the absence of ignored workstation tools/export files. These work
 have no documentation-only path exclusion, so a docs push may trigger their normal
 checks; reading their old results is different from rerunning suites locally.
 
+The later [pages.yml](../.github/workflows/pages.yml) workflow adds a separate
+15-minute build/test job for both build modes and Chromium browser-local journeys,
+then a 10-minute Pages deployment job with only `pages: write`/`id-token: write`.
+It uploads `frontend/dist`, publishes on main, and verifies pull requests without
+deployment. It uses no backend services or cloud credentials. The resulting public
+site is a static local-data demonstration, not a hosted Spring/PostgreSQL system.
+
 ## 13. Testing and evidence
 
 ### Evidence baseline, not accumulated totals
@@ -1398,7 +1405,7 @@ the concrete code/SQL reasoning in this guide.
 
 Do not claim real payment settlement, a production identity system, commercial users,
 measured throughput/latency improvements, production-scale operation, a deployed
-public service, universal exactly-once processing or exhaustive cross-browser/
+public backend service, universal exactly-once processing or exhaustive cross-browser/
 accessibility certification. Do not claim custom implementations of PostgreSQL row
 locking, React, Luhn as an original algorithm, or technologies absent here such as
 Hibernate/JPA, Kafka, Kubernetes, distributed tracing or cloud preview infrastructure.

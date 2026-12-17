@@ -324,4 +324,11 @@ uncertain checkout “Checking your booking” states. Disable duplicate submiss
 while pending, keep selections readable, announce status changes accessibly and
 respect reduced motion. Design mocks must label assets/fixtures as presentation
 data and must not imply a successful booking until its response is resolved.
-The separately labelled GitHub Pages browser demo remains a later milestone.
+The separately labelled [GitHub Pages browser demo](https://rishiplawat.github.io/seatline/)
+now uses this UI with an API-shaped IndexedDB implementation. The default build
+remains backend-connected; browser-demo mode uses `/seatline/` and hash routing.
+Its single banner identifies local bookings. Separate visitors do not share
+inventory, device time governs expiry, and clearing site data loses local history.
+Card fields remain memory-only in both modes. See the
+[operational contract](operational-contract-v1.md#explicit-browser-demo-build) for
+build/deployment and storage details. Backend failure never activates this mode.

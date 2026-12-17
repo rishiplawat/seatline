@@ -1,4 +1,43 @@
-# Project handoff — 16 December 2026
+# Project handoff - 17 December 2026
+
+## Browser-local GitHub Pages demonstration
+
+Implementation revision `9958aea` adds an explicit `browser-demo` build using the
+same UI with an API-shaped IndexedDB implementation, base `/seatline/` and hash
+routing. Default Vite/Compose builds still call Spring Boot and never fall back
+to local data on failure. The existing banner identifies browser-local bookings.
+Card fields remain memory-only; local holds/bookings/refunds, idempotency outcomes
+and pending references persist without any backend. Separate visitors do not share
+inventory, expiry uses device time and clearing storage can lose local history.
+
+GitHub Pages was enabled with Source: GitHub Actions using the existing owner's
+permissions. [Pages run 49976843157](https://github.com/rishiplawat/seatline/actions/runs/49976843157)
+passed and deployed https://rishiplawat.github.io/seatline/. The default production
+build and TypeScript/format checks passed locally. Four standalone production
+browser tests passed with installed Edge; the same four passed in CI Chromium.
+The navigation/screenshot check was rerun after waiting for catalogue cards and
+finishing screenshot animations. The initial preview check caught its missing
+`--mode browser-demo`; the network observer was corrected to distinguish navigation
+cancellations from actual failures. No failed API calls are replaced with mock success.
+
+The deployed URL was checked in a fresh Edge context: HTTP 200, first-click/detail
+refresh, all artwork/fonts, desktop/mobile layout, reservation, wrong-number decline
+then successful retry, persisted booking reload, organiser refund and seat release.
+All 45 observed requests were same-site static resources; no live backend calls or
+console/page errors were observed. Screenshots were inspected. Local Docker was
+stopped, so no local backend suites were rerun; existing GitHub backend/frontend
+regression workflows ran separately. Normal demo database data was untouched.
+
+For `9958aea`, [backend run 49976842992](https://github.com/rishiplawat/seatline/actions/runs/49976842992)
+passed its 10 unit + 24 real PostgreSQL/Redis integration tests, runtime build,
+Compose startup and smoke. [Frontend run 49976843016](https://github.com/rishiplawat/seatline/actions/runs/49976843016)
+passed formatting/TypeScript/build and the existing 30 real-backend/pure checks,
+including representative Firefox/WebKit journeys. These are separate from the four
+browser-local tests in the Pages workflow, not evidence of shared visitor inventory.
+
+Earlier sections below record the previous milestones; their browser-demo exclusions
+describe those earlier revisions. Current build/storage instructions are in the
+[operational contract](operational-contract-v1.md#explicit-browser-demo-build).
 
 ## Card-decline refinement
 

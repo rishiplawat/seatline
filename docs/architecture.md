@@ -102,7 +102,12 @@ contracts. The Vite client keeps public data separate from identity/API-scoped p
 caches and durable pending intents. Web Locks coordinate tabs; they supplement, not
 replace, database locking. A saved request survives reload and is replayed unchanged
 until resolved; booking confirmation requires a successful owned booking read.
-No MCP server, preview platform, cloud, Kubernetes or browser-only demo is implemented.
+An explicitly selected browser-demo build reuses the UI with an IndexedDB adapter
+and hash routes for GitHub Pages. It has browser-local inventory and device-clock
+expiry; it makes no API calls and is never selected after an API failure. Separate
+visitors do not share data or PostgreSQL guarantees. See the
+[operational contract](operational-contract-v1.md#explicit-browser-demo-build).
+No MCP server, preview platform, cloud backend or Kubernetes is implemented.
 Guarantees assume all inventory writers use this locking protocol,
 one authoritative PostgreSQL primary, and no external manual corruption. Database
 failover/durability depends on PostgreSQL configuration. Throughput benchmarks,

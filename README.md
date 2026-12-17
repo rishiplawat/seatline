@@ -11,6 +11,12 @@ arbitrate competing requests for the same seats.
 Payments and refunds use simulated outcomes, identities are demo accounts, and there
 is no external payment provider or financial settlement.
 
+**[Try the browser demonstration](https://rishiplawat.github.io/seatline/)** - the
+same UI runs entirely in your browser with local holds, bookings and refunds.
+Separate visitors do not share inventory. Clearing site data removes this local
+history; nothing synchronizes with the backend. The default local application below
+continues to use Spring Boot and PostgreSQL, with no automatic demo fallback.
+
 ## Implemented features
 
 - Searchable event catalogue with category/city filters and bounded pagination.
@@ -143,13 +149,31 @@ This uses a separate `seatline_e2e` database with 30-second holds and resets onl
 database. Tests cover competing customers, refunds, expiry, identity isolation and
 lost responses against real backend commits. Chromium carries the main coverage;
 Firefox/WebKit have representative booking smoke checks. The two GitHub Actions
-workflows build/test from fresh checkouts and do not deploy. Revision-specific
+backend/frontend workflows build/test from fresh checkouts. A separate
+[Pages workflow](.github/workflows/pages.yml) verifies and publishes only the
+browser-local static demonstration. Revision-specific
 [verification evidence](docs/project-guide.md#13-testing-and-evidence) distinguishes
 these checks from performance or production-scale claims.
 
 The optional PowerShell [HTTP smoke script](scripts/smoke.ps1) books one seat on the
 API it targets; use it deliberately. Native development, ports and troubleshooting
 are described in the guide and operational contract.
+
+To build and check the browser demo without Docker, from `frontend/`:
+
+```powershell
+npm ci
+npx playwright install chromium
+npm run test:browser-demo
+npm run preview -- --mode browser-demo --host 127.0.0.1 --port 4173
+```
+
+The test command builds `frontend/dist` and checks it under `/seatline/`, including
+navigation, expiry, checkout/refunds and the absence of backend requests. Open
+http://127.0.0.1:4173/seatline/ for preview. For a build alone use
+`npm run build:browser-demo`; `npm run build` remains the backend-connected build.
+See the [browser-demo operational notes](docs/operational-contract-v1.md#explicit-browser-demo-build)
+for persistence, device-clock expiry, reset precautions and Pages configuration.
 
 ## Documentation and scope
 
@@ -161,5 +185,7 @@ are described in the guide and operational contract.
 
 Compose runs a local Vite development server connected to the real API; it does not
 serve the production static bundle or constitute a public deployment. Events use
-fixed 2027 dates. Refunds cover whole bookings only. Event editing, real identity/payment
-integrations, throughput benchmarks and public hosting are outside the implemented scope.
+fixed 2027 dates. Refunds cover whole bookings only. GitHub Pages hosts the separate
+static browser demo; no API or database is publicly deployed. Event editing, real
+identity/payment integrations, throughput benchmarks and production hosting remain
+outside the implemented scope.
